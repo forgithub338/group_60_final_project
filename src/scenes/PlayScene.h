@@ -36,6 +36,7 @@ private:
 
     void loadMap(MapId id, char spawnCode);
     void moveWithCollision(Character& c, double dt);
+    bool isBlocked(const Rect& r, const Rect& before) const;   // 牆 + 採集物
     void startPortal();
     void updateFade(double dt);
     void respawnInVillage();

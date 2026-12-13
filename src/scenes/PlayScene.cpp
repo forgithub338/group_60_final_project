@@ -170,15 +170,28 @@ void PlayScene::loadMap(MapId id, char spawnCode) {
 
 void PlayScene::moveWithCollision(Character& c, double dt) {
     float oldX = c.getX(), oldY = c.getY();
+    Rect before = c.hitbox();
     c.update(dt);
-    if (!map.blocks(c.hitbox())) return;
+    if (!isBlocked(c.hitbox(), before)) return;
 
     float newX = c.getX(), newY = c.getY();
     c.setPosition(newX, oldY);
-    if (!map.blocks(c.hitbox())) return; // 只保留 X 方向的移動
+    if (!isBlocked(c.hitbox(), before)) return; // 只保留 X 方向的移動
     c.setPosition(oldX, newY);
-    if (!map.blocks(c.hitbox())) return;
+    if (!isBlocked(c.hitbox(), before)) return;
     c.setPosition(oldX, oldY); // 兩個方向都會撞：不動
+}
+
+// 這個方框能不能站：地圖的牆或是還活著（沒被採走）的採集物，都算擋住。
+// 「移動前就已經疊在一起」的採集物不算：採集物重生時剛好長在主角身上，如果也算擋住，就永遠卡住
+bool PlayScene::isBlocked(const Rect& r, const Rect& before) const {
+    if (map.blocks(r)) return true;
+    for (const Gatherable& g : gatherables) {
+        if (!g.isAlive()) continue;
+        Rect box = g.hitbox();
+        if (box.intersects(r) && !box.intersects(before)) return true;
+    }
+    return false;
 }
 
 void PlayScene::startPortal() {
