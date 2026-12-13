@@ -1,0 +1,20 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "build allegro",
+            "type": "shell",
+            "command": "C:/msys64/ucrt64/bin/g++.exe",
+            "args": [
+                "-std=c++17", "-g", "-Wall",
+                "-Isrc", "-Isrc/component", "-Isrc/entities", "-Isrc/items", "src/*.cpp", "src/entities/*.cpp", "src/items/*.cpp",
+                "-o", "${workspaceFolder}/game.exe",
+                "-lallegro_image", "-lallegro_ttf", "-lallegro_acodec", "-lallegro_audio", "-lallegro_font",
+                "-lallegro_primitives", "-lallegro"
+            ],
+            "options": { "cwd": "${workspaceFolder}", "env": { "PATH": "C:/msys64/ucrt64/bin;${env:PATH}" } },
+            "problemMatcher": ["$gcc"],
+            "group": { "kind": "build", "isDefault": true }
+        }
+    ]
+}
