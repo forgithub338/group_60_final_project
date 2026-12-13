@@ -2,6 +2,7 @@
 #include "ItemDB.h"
 #include <allegro5/allegro_primitives.h>
 #include <allegro5/allegro_acodec.h>
+#include <allegro5/allegro_ttf.h>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -22,12 +23,20 @@ namespace {
 }
 
 PlayScene::PlayScene(const ALLEGRO_FONT* font, int screenW, int screenH) 
-    : font(font), screenW(screenW), screenH(screenH), player(screenW / 2.0f - 16, screenH / 2.0f - 16) {
+    : font(font), screenW(screenW), screenH(screenH), player(screenW / 2.0f - 16, screenH / 2.0f - 16), 
+        zhFont(al_load_ttf_font("assets/fonts/Cubic_11.ttf", 22, 0)), dialogue(uiFont()) {
+    if (!zhFont) std::fprintf(stderr, "PlayScene: can't load assets/fonts/Cubic_11.ttf, Chinese text won't show\n");
     if (al_is_audio_installed()) beep = createBeep();
         
     gatherImg[0] = al_load_bitmap("assets/images/mapObject/herb_bush.png");
     gatherImg[1] = al_load_bitmap("assets/images/mapObject/ore_vein.png");
     gatherImg[2] = al_load_bitmap("assets/images/mapObject/tree.png");
+
+    const char* npcFiles[3] = { "elder", "smith", "herbalist" };
+    for (int i=0;i<3;i++) {
+        npcSprite[i] = al_load_bitmap(("assets/images/npc/npc_" + std::string(npcFiles[i]) + ".png").c_str());
+        npcPortrait[i] = al_load_bitmap(("assets/images/npc/portrait_" + std::string(npcFiles[i]) + ".png").c_str());
+    }   
 
     loadMap(MapId::Village, '@');
 }
@@ -35,12 +44,24 @@ PlayScene::PlayScene(const ALLEGRO_FONT* font, int screenW, int screenH)
 PlayScene::~PlayScene() {
     if (beep) al_destroy_sample(beep);
     for (ALLEGRO_BITMAP* b : gatherImg) if (b) al_destroy_bitmap(b);
+    for (ALLEGRO_BITMAP* b : npcSprite) if (b) al_destroy_bitmap(b);
+    for (ALLEGRO_BITMAP* b : npcPortrait) if (b) al_destroy_bitmap(b);
+    if (zhFont) al_destroy_font(zhFont);
 }
 
 void PlayScene::handleEvent(const ALLEGRO_EVENT& ev) {
     switch (ev.type) {
         case ALLEGRO_EVENT_KEY_DOWN:
             keys[ev.keyboard.keycode] = true;
+
+            if (dialogue.isOpen()) {
+                int k = ev.keyboard.keycode;
+                if (k == ALLEGRO_KEY_E || k == ALLEGRO_KEY_SPACE || k == ALLEGRO_KEY_ENTER) {
+                    if (dialogue.next()) finishDialogue();
+                }
+                break;
+            }
+
             switch (ev.keyboard.keycode) {
                 case ALLEGRO_KEY_ESCAPE:
                     changeTo(SceneId::Menu); break;
@@ -80,8 +101,10 @@ void PlayScene::handleEvent(const ALLEGRO_EVENT& ev) {
                     eatPill();
                     break;
                 case ALLEGRO_KEY_E:
-                    if (fade == Fade::None && map.onPortal(player.hitbox())) startPortal();
-                    break;
+                   if (fade != Fade::None) break;
+                   if (NPC* npc = nearbyNpc()) talkTo(*npc);
+                   else if (map.onPortal(player.hitbox())) startPortal();
+                   break;
             }
             break;
         case ALLEGRO_EVENT_KEY_UP:
@@ -100,6 +123,7 @@ void PlayScene::playerAttack() {
         m.takeDamage(player.attackPower());
         if (m.isDead()) { // 剛被打死：給修為、擲掉落
             player.addCultivation(m.getCultivationReward());
+            if (m.isType(MonsterType::Slime)) quest.onSlimeKilled();
             std::string text = std::string(m.getName()) + " killed! +" +
                                std::to_string(m.getCultivationReward()) + " cultivation";
             for (const ItemStack& item : m.rollDrops()) {
@@ -116,6 +140,12 @@ void PlayScene::update(double dt) {
 
     if (fade != Fade::None) {
         updateFade(dt);
+        return;
+    }
+
+    // NPC 對話中：世界暫停
+    if (dialogue.isOpen()) {
+        dialogue.update(dt);
         return;
     }
 
@@ -145,6 +175,7 @@ void PlayScene::loadMap(MapId id, char spawnCode) {
     // 舊地圖的怪物、採集物全部丟掉，照新地圖檔重新放
     monsters.clear();
     gatherables.clear();
+    npcs.clear();
     for (const Spawn& s : map.getSpawns()) {
         switch (s.code) {
             case 'S': monsters.emplace_back(MonsterType::Slime, s.x, s.y); break;
@@ -156,6 +187,12 @@ void PlayScene::loadMap(MapId id, char spawnCode) {
                       gatherables.back().setSprite(gatherImg[1]); break;
             case 't': gatherables.emplace_back(GatherableType::Tree, s.x, s.y);
                       gatherables.back().setSprite(gatherImg[2]); break;
+            case '1': case '2': case '3': {
+                int i = s.code - '1';
+                npcs.emplace_back((NpcId)i, s.x, s.y);
+                npcs.back().setSprite(npcSprite[i]);
+                break;
+            }
         }
     }
 
@@ -191,7 +228,60 @@ bool PlayScene::isBlocked(const Rect& r, const Rect& before) const {
         Rect box = g.hitbox();
         if (box.intersects(r) && !box.intersects(before)) return true;
     }
+    for (const NPC& n : npcs) {
+        Rect box = n.hitbox();
+        if (box.intersects(r) && !box.intersects(before)) return true;
+    }
     return false;
+}
+
+NPC* PlayScene::nearbyNpc() {
+    for (NPC& n : npcs) if (n.inTalkRange(player.hitbox())) return &n;
+    return nullptr;
+}
+
+void PlayScene::talkTo(const NPC& npc) {
+    DialogueScript script = dialogueFor(npc.getId(), quest, player);
+    dialogue.open(npc.getName(), npcPortrait[(int)npc.getId()], script.lines);
+    pendingAction = script.action;
+    for (bool& k : keys) k = false;
+}
+
+void PlayScene::finishDialogue() {
+    switch(pendingAction) {
+        case DialogueAction::AcceptQuest:
+            quest.accept();
+            setMessage("接下任務：清除靈液怪");
+            break;
+        case DialogueAction::TurnInQuest:
+            quest.turnIn();
+            player.getInventory().add("heal_pill", SlimeQuest::REWARD_PILLS);
+            player.addCultivation(SlimeQuest::REWARD_CULTIVATION);
+            setMessage("任務完成！獲得 回血丹 x" + std::to_string(SlimeQuest::REWARD_PILLS) +
+                    "、修為 +" + std::to_string(SlimeQuest::REWARD_CULTIVATION));
+            break;
+        case DialogueAction::None:
+            break;
+    }
+    pendingAction = DialogueAction::None;
+}
+
+void PlayScene::drawNpcLabels() {
+    const ALLEGRO_FONT* f = uiFont();
+    float lineH = al_get_font_line_height(f);
+    NPC* near = dialogue.isOpen() ? nullptr : nearbyNpc();
+    for (const NPC& n : npcs) {
+        float sx = n.centerX() - camera.x;
+        float sy = n.getY() - camera.y - lineH - 4;
+        // 名字：黑色陰影 + 白字
+        al_draw_text(f, al_map_rgb(0, 0, 0), sx + 2, sy + 2, ALLEGRO_ALIGN_CENTRE, n.getName());
+        al_draw_text(f, al_map_rgb(255, 255, 255), sx, sy, ALLEGRO_ALIGN_CENTRE, n.getName());
+        // 站在旁邊：名字上面再浮一個「[E] 對話」
+        if (&n == near) {
+            float bob = std::sin(al_get_time() * 5) * 3;   // 上下飄
+            al_draw_text(f, al_map_rgb(255, 230, 120), sx, sy - lineH - 2 + bob, ALLEGRO_ALIGN_CENTRE, "[E] 對話");
+        }
+    }
 }
 
 void PlayScene::startPortal() {
@@ -296,8 +386,9 @@ void PlayScene::draw() {
     al_clear_to_color(al_map_rgb(0, 0, 0));
     map.drawGround(camera.x, camera.y, screenW, screenH);
     drawWorld();
-
+    drawNpcLabels();
     drawHud();
+    dialogue.draw(screenW, screenH);
 
     if (fade != Fade::None) {
         float t = std::min(1.0f, 1.0f - fadeTimer / FADE_TIME);
@@ -316,7 +407,8 @@ void PlayScene::drawWorld() {
     for (const MapObject& obj : map.getObjects()) 
         items.push_back({ map.objectBottom(obj), nullptr, &obj });
     for (const Gatherable& g : gatherables) items.push_back({ g.getY() + g.hitbox().h, &g, nullptr });
-    for (const Monster& m : monsters)       items.push_back({ m.getY() + m.hitbox().h, &m, nullptr });
+    for (const Monster& m : monsters) items.push_back({ m.getY() + m.hitbox().h, &m, nullptr });
+    for (const NPC& n : npcs) items.push_back({ n.getY() + n.hitbox().h, &n, nullptr });
     items.push_back({ player.getY() + player.hitbox().h, &player, nullptr });
 
     std::sort(items.begin(), items.end(),
@@ -361,6 +453,12 @@ void PlayScene::drawHud() {
         al_draw_textf(font, al_map_rgb(150, 220, 255), screenW / 2, screenH / 2 - 40, ALLEGRO_ALIGN_CENTRE,
                       "[E] Go to %s", mapInfo(mapInfo(currentMap).portalTo).name);
 
+    // 右上角任務追蹤
+    std::string tracker = quest.traceText();
+    if (!tracker.empty() && !showInventory) {
+        al_draw_text(uiFont(), al_map_rgb(0, 0, 0), screenW - 12 + 2, 12 + 2, ALLEGRO_ALIGN_RIGHT, tracker.c_str());
+        al_draw_text(uiFont(), al_map_rgb(255, 230, 120), screenW - 12, 12, ALLEGRO_ALIGN_RIGHT, tracker.c_str());
+    }
 
     if (showInventory) player.getInventory().draw(font, screenW - 230, 10, bagIndex);
     if (showCrafting) Crafting::drawPanel(font, player.getInventory(), craftIndex, 10, 60);
@@ -368,8 +466,7 @@ void PlayScene::drawHud() {
     al_draw_text(font, al_map_rgb(180, 180, 180), 10, screenH - 20, 0,
                  "WASD: move  Q: attack  E: gather/portal  K: breakthrough  C: +100 (cheat)  ESC: quit");
     if (messageTimer > 0)
-        al_draw_text(font, al_map_rgb(255, 230, 120), screenW / 2, screenH - 45, ALLEGRO_ALIGN_CENTRE,
-                     message.c_str());
+        al_draw_text(uiFont(), al_map_rgb(255, 230, 120), screenW / 2, screenH - 45, ALLEGRO_ALIGN_CENTRE, message.c_str());
 }
 
 ALLEGRO_SAMPLE* PlayScene::createBeep() {

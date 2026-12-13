@@ -7,8 +7,8 @@
             "command": "C:/msys64/ucrt64/bin/g++.exe",
             "args": [
                 "-std=c++17", "-g", "-Wall",
-                "-Isrc", "-Isrc/component", "-Isrc/entities", "-Isrc/items", "-Isrc/scenes", "-Isrc/ui", "-Isrc/world",
-                "src/*.cpp", "src/entities/*.cpp", "src/items/*.cpp", "src/scenes/*.cpp", "src/ui/*.cpp", "src/world/*.cpp",
+                "-Isrc", "-Isrc/component", "-Isrc/entities", "-Isrc/items", "-Isrc/quest", "-Isrc/scenes", "-Isrc/ui", "-Isrc/world",
+                "src/*.cpp", "src/entities/*.cpp", "src/items/*.cpp", "src/scenes/*.cpp", "src/quest/*.cpp", "src/ui/*.cpp", "src/world/*.cpp",
                 "-o", "${workspaceFolder}/game.exe",
                 "-lallegro_image", "-lallegro_ttf", "-lallegro_acodec", "-lallegro_audio", "-lallegro_font",
                 "-lallegro_primitives", "-lallegro"

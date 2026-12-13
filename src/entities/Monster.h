@@ -34,6 +34,8 @@ public:
 
     static const MonsterStats& statsFor(MonsterType type);
 
+    bool isType(MonsterType type) const { return stats == & statsFor(type); }
+
 private:
     enum class State {Wander, Chase, Return };
 

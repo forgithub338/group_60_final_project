@@ -7,6 +7,10 @@
 #include "Crafting.h"
 #include "TileMap.h"
 #include "Camera.h"
+#include "NPC.h"
+#include "Quest.h"
+#include "NpcDialogue.h"
+#include "DialogueBox.h"
 #include <allegro5/allegro.h>
 #include <allegro5/allegro_audio.h>
 #include <allegro5/allegro_font.h>
@@ -34,6 +38,7 @@ private:
     void useBagItem();
     void eatPill();
 
+    // map
     void loadMap(MapId id, char spawnCode);
     void moveWithCollision(Character& c, double dt);
     bool isBlocked(const Rect& r, const Rect& before) const;   // 牆 + 採集物
@@ -41,6 +46,13 @@ private:
     void updateFade(double dt);
     void respawnInVillage();
     void drawWorld();
+
+    // NPC & quest
+    NPC* nearbyNpc();
+    void talkTo(const NPC& npc);
+    void finishDialogue();
+    bool blocked(const Rect& r) const;
+    void drawNpcLabels();
 
     void setMessage(const std::string& text);
     ALLEGRO_SAMPLE* createBeep();
@@ -53,6 +65,14 @@ private:
     std::vector<Monster> monsters;
     std::vector<Gatherable> gatherables;
 
+    ALLEGRO_FONT* zhFont = nullptr;
+    const ALLEGRO_FONT* uiFont() const { return zhFont ? zhFont : font; }
+    std::vector<NPC> npcs;
+    ALLEGRO_BITMAP* npcSprite[3] = {};   
+    ALLEGRO_BITMAP* npcPortrait[3] = {};   
+    SlimeQuest quest;
+    DialogueBox dialogue;  
+    DialogueAction pendingAction = DialogueAction::None;  
     TileMap map;
     ALLEGRO_BITMAP* gatherImg[3] = {};
     Camera camera;

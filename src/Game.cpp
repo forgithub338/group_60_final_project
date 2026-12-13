@@ -4,6 +4,7 @@
 #include "PlayScene.h"
 #include <allegro5/allegro_primitives.h>
 #include <allegro5/allegro_image.h>
+#include <allegro5/allegro_ttf.h>
 #include <allegro5/allegro_audio.h>
 #include <allegro5/allegro_acodec.h>
 #include <cstdio>
@@ -15,6 +16,8 @@ bool Game::init() {
     al_init_primitives_addon();
     al_init_font_addon();
     al_init_image_addon();
+    al_init_image_addon();     
+    al_init_ttf_addon();  
 
     // 音效：沒有音效卡也讓程式繼續跑，只是沒聲音（嗶聲改由 PlayScene 自己建立）    if (al_install_audio() && al_init_acodec_addon() && al_reserve_samples(4)) {
  if (!(al_install_audio() && al_init_acodec_addon() && al_reserve_samples(4)))
@@ -28,7 +31,7 @@ bool Game::init() {
     queue = al_create_event_queue();
     font = al_create_builtin_font();
 
-    // 「訂閱」三種事件來源，就像在 Forge 註冊 event listener
+    // 「訂閱」事件來源，就像在 Forge 註冊 event listener
     al_register_event_source(queue, al_get_display_event_source(display));
     al_register_event_source(queue, al_get_keyboard_event_source());
     al_register_event_source(queue, al_get_mouse_event_source());
