@@ -1,5 +1,6 @@
 #include "Monster.h"
 #include "Random.h"
+#include "AudioManager.h"
 #include <cmath>
 
 namespace {
@@ -95,6 +96,7 @@ void Monster::chase(double dt) {
     if (reach.intersects(target->hitbox())) {
         if (attackReady()) {
             target->takeDamage(atk);
+            AudioManager::play("player_hurt");
             startAttackCooldown();
         }
     } else {

@@ -1,4 +1,5 @@
 #include "Game.h"
+#include "AudioManager.h"
 #include "MenuScene.h"
 #include "AboutScene.h"
 #include "PlayScene.h"
@@ -20,9 +21,10 @@ bool Game::init() {
     al_init_ttf_addon();  
 
     // 音效：沒有音效卡也讓程式繼續跑，只是沒聲音（嗶聲改由 PlayScene 自己建立）    if (al_install_audio() && al_init_acodec_addon() && al_reserve_samples(4)) {
- if (!(al_install_audio() && al_init_acodec_addon() && al_reserve_samples(4)))
+    if (!(al_install_audio() && al_init_acodec_addon() && al_reserve_samples(4)))
         std::fprintf(stderr, "audio init failed, continuing without sound\n");
-
+    AudioManager::loadAll();
+    
     display = al_create_display(SCREEN_W, SCREEN_H);
     if (!display) { std::fprintf(stderr, "al_create_display failed\n"); return false; }
     al_set_window_title(display, "Allegro Hello");
@@ -43,9 +45,18 @@ bool Game::init() {
 
 void Game::switchTo(SceneId id) {
     switch (id) {
-        case SceneId::Menu:  scene = std::make_unique<MenuScene>(font); break;
-        case SceneId::About: scene = std::make_unique<AboutScene>(font); break;
-        case SceneId::Play:  scene = std::make_unique<PlayScene>(font, SCREEN_W, SCREEN_H); break;
+        case SceneId::Menu:  
+            scene = std::make_unique<MenuScene>(font);
+            AudioManager::playBgm("bgm_menu"); 
+            break;
+        case SceneId::About: 
+            scene = std::make_unique<AboutScene>(font);
+            AudioManager::playBgm("bgm_menu");
+            break;
+        case SceneId::Play:  
+            scene = std::make_unique<PlayScene>(font, SCREEN_W, SCREEN_H); 
+            AudioManager::playBgm("bgm_village");
+            break;
         case SceneId::Quit:  running = false; break;
         case SceneId::None:  break;
     }

@@ -1,5 +1,6 @@
 #include "PlayScene.h"
 #include "ItemDB.h"
+#include "AudioManager.h"
 #include <allegro5/allegro_primitives.h>
 #include <allegro5/allegro_acodec.h>
 #include <allegro5/allegro_ttf.h>
@@ -69,10 +70,15 @@ void PlayScene::handleEvent(const ALLEGRO_EVENT& ev) {
                     playerAttack(); break;
                 case ALLEGRO_KEY_K: {
                     BreakthroughResult result = player.tryBreakthrough();
-                    if (result == BreakthroughResult::Success) setMessage(std::string("Breakthrough! Now ") + player.realmLabel());
-                    else if (result == BreakthroughResult::Failed) setMessage("Breakthrough failed... lost some cultivation");
-                    else if (result == BreakthroughResult::NotEnough) setMessage("Not enough cultivation");
-                    else setMessage("Already at Foundation");
+                    if (result == BreakthroughResult::Success) {
+                        AudioManager::play("breakthrough_success");
+                        setMessage(std::string("Breakthrough! Now ") + player.realmLabel());
+                    } else if (result == BreakthroughResult::Failed) {
+                        AudioManager::play("breakthrough_fail");
+                        setMessage("Breakthrough failed... lost some cultivation");
+                    } else if (result == BreakthroughResult::NotEnough) {
+                        setMessage("Not enough cultivation");
+                    } else setMessage("Already at Foundation");
                     break;
                 }
                 case ALLEGRO_KEY_C:
@@ -115,12 +121,13 @@ void PlayScene::handleEvent(const ALLEGRO_EVENT& ev) {
 
 void PlayScene::playerAttack() {
     if (!player.tryAttack()) return;
-    if (beep) al_play_sample(beep, 1.0, 0.0, 1.0, ALLEGRO_PLAYMODE_ONCE, nullptr);
+    AudioManager::play("attack_swing");    
 
     Rect box = player.attackBox();
     for (Monster& m : monsters) {
         if (!m.isAlive() || !box.intersects(m.hitbox())) continue;
         m.takeDamage(player.attackPower());
+        AudioManager::play("hit");    
         if (m.isDead()) { // 剛被打死：給修為、擲掉落
             player.addCultivation(m.getCultivationReward());
             if (m.isType(MonsterType::Slime)) quest.onSlimeKilled();
@@ -130,6 +137,7 @@ void PlayScene::playerAttack() {
                 player.getInventory().add(item);
                 text += ", " + item.itemId + " x" + std::to_string(item.count);
             }
+            AudioManager::play("monster_die");
             setMessage(text);
         }
     }
@@ -288,6 +296,10 @@ void PlayScene::startPortal() {
     pendingMap = mapInfo(currentMap).portalTo;
     fade = Fade::Out;
     fadeTimer = FADE_TIME;
+
+    AudioManager::play("portal");
+    AudioManager::playBgm(pendingMap == MapId::Wilds ? "bgm_wilds" : "bgm_village");
+
     for (bool& k : keys) k = false;
 }
 
@@ -325,21 +337,36 @@ void PlayScene::updateGathering(double dt) {
         if (&g != target) g.cancelGather();
     }
 
-    if (!target) return;
+    if (!target) {
+        gatherSoundTimer = 0; 
+        return;
+    }
+
     float speed = target->toolSpeed(player.getInventory());
     if (speed == 0) {
         setMessage("Need " + ItemDB::label(target->getRequiredTool()));
         return;
     }
+
+    gatherSoundTimer -= dt;
+    if (gatherSoundTimer <= 0) {
+        std::string n = target->getName();
+        if (n == "Iron Ore") AudioManager::play("gather_mine");
+        else if (n == "Tree") AudioManager::play("gather_wood");
+        else AudioManager::play("gather_herb");
+        gatherSoundTimer = 0.5;
+    }
+
     if (target->gather(dt * speed)) {
         std::string text = std::string("Gathered ") + target->getName(); 
         for (const ItemStack& item : target->rollDrops()) {
             player.getInventory().add(item);
             text += ", " + item.itemId + " x" + std::to_string(item.count);
         }
+        AudioManager::play("pickup");
         setMessage(text);
     }
-}
+ }
 
 void PlayScene::craftSelected() {
     const Recipe& r = Crafting::recipes()[craftIndex];
@@ -347,6 +374,7 @@ void PlayScene::craftSelected() {
         setMessage("Not enough materials");
         return;
     }
+    AudioManager::play("craft_done");
     setMessage("Crafted " + ItemDB::label(r.resultId) + " (in bag)");
 }
 
@@ -370,7 +398,10 @@ void PlayScene::useBagItem() {
 void PlayScene::eatPill() {
     std::string id = player.getPillSlot().itemId;
     switch (player.eatPill()) {
-        case PillResult::Eaten:         setMessage("Ate " + ItemDB::label(id)); break;
+        case PillResult::Eaten:         
+            setMessage("Ate " + ItemDB::label(id));
+            AudioManager::play("pill_eat");
+            break;
         case PillResult::Empty:         setMessage("Pill slot is empty (I -> ENTER on a pill)"); break;
         case PillResult::WrongRealm:    setMessage("Foundation Pill needs Qi 3"); break;
         case PillResult::AlreadyActive: setMessage("Foundation Pill already active"); break;

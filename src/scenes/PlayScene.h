@@ -84,6 +84,8 @@ private:
     float fadeTimer = 0;
     MapId pendingMap = MapId::Village;
 
+    double gatherSoundTimer = 0;
+
     std::string message;
     double messageTimer = 0;
 

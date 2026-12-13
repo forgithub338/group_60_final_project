@@ -1,5 +1,6 @@
 #include "MenuScene.h"
 #include "UiText.h"
+#include "AudioManager.h"
 #include <allegro5/allegro_image.h>
 #include <cmath>
 #include <cstdio>
@@ -25,6 +26,7 @@ MenuScene::~MenuScene() {
 }
 
 void MenuScene::activate(int index) {
+    AudioManager::play("ui_confirm");    
     if (index == BTN_START) changeTo(SceneId::Play);
     else if (index == BTN_ABOUT) changeTo(SceneId::About);
     else if (index == BTN_EXIT) changeTo(SceneId::Quit);
@@ -38,10 +40,12 @@ void MenuScene::handleEvent(const ALLEGRO_EVENT& ev) {
         case ALLEGRO_KEY_UP:
         case ALLEGRO_KEY_W:
             selected = (selected - 1 + count) % count;   
+            AudioManager::play("ui_click");
             break;
         case ALLEGRO_KEY_DOWN:
         case ALLEGRO_KEY_S:
-            selected = (selected + 1) % count;     
+            selected = (selected + 1) % count; 
+            AudioManager::play("ui_click");    
             break;
         case ALLEGRO_KEY_ENTER:
         case ALLEGRO_KEY_SPACE:
@@ -53,7 +57,10 @@ void MenuScene::handleEvent(const ALLEGRO_EVENT& ev) {
         }
     } else if (ev.type == ALLEGRO_EVENT_MOUSE_AXES) {
         for (int i = 0; i < count; ++i)
-            if (buttons[i].contains(ev.mouse.x, ev.mouse.y)) selected = i;
+            if (buttons[i].contains(ev.mouse.x, ev.mouse.y) && selected != i) {
+                selected = i;
+                AudioManager::play("ui_click");
+            }
     } else if (ev.type == ALLEGRO_EVENT_MOUSE_BUTTON_UP && ev.mouse.button == 1) {
         for (int i = 0; i < count; ++i)
             if (buttons[i].contains(ev.mouse.x, ev.mouse.y)) activate(i);
