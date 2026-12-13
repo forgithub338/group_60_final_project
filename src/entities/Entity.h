@@ -16,6 +16,7 @@ public:
     virtual void draw(float camX, float camY) const;
 
     Rect hitbox() const { return {x, y, w, h}; }
+    void setPosition(float nx, float ny) { x = nx; y = ny; }
     float getX() const { return x; }
     float getY() const { return y; }
     float centerX() const { return x + w / 2; }

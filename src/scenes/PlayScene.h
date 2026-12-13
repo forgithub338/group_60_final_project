@@ -5,11 +5,15 @@
 #include "Monster.h"
 #include "Gatherable.h"    
 #include "Crafting.h"
+#include "TileMap.h"
+#include "Camera.h"
 #include <allegro5/allegro.h>
 #include <allegro5/allegro_audio.h>
 #include <allegro5/allegro_font.h>
 #include <string>
 #include <vector>
+
+enum class MapId { Village, Wilds };
 
 
 class PlayScene : public Scene {
@@ -30,6 +34,13 @@ private:
     void useBagItem();
     void eatPill();
 
+    void loadMap(MapId id, char spawnCode);
+    void moveWithCollision(Character& c, double dt);
+    void startPortal();
+    void updateFade(double dt);
+    void respawnInVillage();
+    void drawWorld();
+
     void setMessage(const std::string& text);
     ALLEGRO_SAMPLE* createBeep();
 
@@ -40,6 +51,17 @@ private:
     Player player;
     std::vector<Monster> monsters;
     std::vector<Gatherable> gatherables;
+
+    TileMap map;
+    ALLEGRO_BITMAP* gatherImg[3] = {};
+    Camera camera;
+    MapId currentMap = MapId::Village;
+
+    // 換地圖的淡入淡出：Out = 畫面漸黑，In = 漸亮，None = 正常遊戲
+    enum class Fade { None, Out, In};
+    Fade fade = Fade::None;
+    float fadeTimer = 0;
+    MapId pendingMap = MapId::Village;
 
     std::string message;
     double messageTimer = 0;

@@ -2,31 +2,39 @@
 #include "ItemDB.h"
 #include <allegro5/allegro_primitives.h>
 #include <allegro5/allegro_acodec.h>
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
+
+namespace {
+    struct MapInfo {
+        const char* file;
+        const char* name;
+        MapId portalTo;
+    };
+    const MapInfo MAPS[] = {
+        { "assets/maps/village.txt", "Qingyun Village",     MapId::Wilds },
+        { "assets/maps/wilds.txt",   "Spirit Beast Forest", MapId::Village },
+    };
+    const MapInfo& mapInfo(MapId id) { return MAPS[static_cast<int>(id)]; }
+    
+    constexpr float FADE_TIME = 0.35f;
+}
 
 PlayScene::PlayScene(const ALLEGRO_FONT* font, int screenW, int screenH) 
     : font(font), screenW(screenW), screenH(screenH), player(screenW / 2.0f - 16, screenH / 2.0f - 16) {
     if (al_is_audio_installed()) beep = createBeep();
         
-    // 放幾隻測試用的怪物，都盯著玩家
-    monsters.emplace_back(MonsterType::Slime, 120, 100);
-    monsters.emplace_back(MonsterType::Slime, 650, 120);
-    monsters.emplace_back(MonsterType::Slime, 150, 450);
-    monsters.emplace_back(MonsterType::Wolf, 620, 450);
+    gatherImg[0] = al_load_bitmap("assets/images/mapObject/herb_bush.png");
+    gatherImg[1] = al_load_bitmap("assets/images/mapObject/ore_vein.png");
+    gatherImg[2] = al_load_bitmap("assets/images/mapObject/tree.png");
 
-    gatherables.emplace_back(GatherableType::SpiritHerb, 280, 180);
-    gatherables.emplace_back(GatherableType::SpiritHerb, 520, 360);
-    gatherables.emplace_back(GatherableType::IronOre, 400, 120);
-    gatherables.emplace_back(GatherableType::IronOre, 260, 420);
-    gatherables.emplace_back(GatherableType::Tree, 120, 280);
-    gatherables.emplace_back(GatherableType::Tree, 680, 280);
-
-    for (Monster& m : monsters) m.setTarget(&player);
+    loadMap(MapId::Village, '@');
 }
 
 PlayScene::~PlayScene() {
     if (beep) al_destroy_sample(beep);
+    for (ALLEGRO_BITMAP* b : gatherImg) if (b) al_destroy_bitmap(b);
 }
 
 void PlayScene::handleEvent(const ALLEGRO_EVENT& ev) {
@@ -71,6 +79,9 @@ void PlayScene::handleEvent(const ALLEGRO_EVENT& ev) {
                 case ALLEGRO_KEY_X:          
                     eatPill();
                     break;
+                case ALLEGRO_KEY_E:
+                    if (fade == Fade::None && map.onPortal(player.hitbox())) startPortal();
+                    break;
             }
             break;
         case ALLEGRO_EVENT_KEY_UP:
@@ -101,25 +112,101 @@ void PlayScene::playerAttack() {
 }
 
 void PlayScene::update(double dt) {
+    if (messageTimer > 0) messageTimer -= dt;
+
+    if (fade != Fade::None) {
+        updateFade(dt);
+        return;
+    }
+
     int dx = keys[ALLEGRO_KEY_D] - keys[ALLEGRO_KEY_A];
     int dy = keys[ALLEGRO_KEY_S] - keys[ALLEGRO_KEY_W];
 
     player.setMoveDir(dx, dy);
-    player.update(dt);
-    player.clampTo(screenW, screenH);   // 之後有地圖與攝影機時，改成地圖大小
+    moveWithCollision(player, dt);
 
-    for (Monster& m : monsters) {
-        m.update(dt);
-        m.clampTo(screenW, screenH);
-    }
+   for (Monster& m : monsters) moveWithCollision(m, dt);
 
     updateGathering(dt);
 
     if (player.isDead()) {
-        player.onDeath(screenW / 2.0f - 16, screenH / 2.0f - 16);
+        respawnInVillage();
         setMessage("You died! Lost 20% cultivation");
     }
-    if (messageTimer > 0) messageTimer -= dt;
+
+    // 鏡頭跟著主角的中心
+    camera.follow(player.centerX(), player.centerY(), map.pixelW(), map.pixelH(), screenW, screenH);
+}
+
+void PlayScene::loadMap(MapId id, char spawnCode) {
+    currentMap = id;
+    map.load(mapInfo(id).file);
+
+    // 舊地圖的怪物、採集物全部丟掉，照新地圖檔重新放
+    monsters.clear();
+    gatherables.clear();
+    for (const Spawn& s : map.getSpawns()) {
+        switch (s.code) {
+            case 'S': monsters.emplace_back(MonsterType::Slime, s.x, s.y); break;
+            case 'W': monsters.emplace_back(MonsterType::Wolf, s.x, s.y); break;
+            // back() = 剛放進去的那個；順便套上圖片（圖片沒載到就維持原本的色塊）
+            case 'h': gatherables.emplace_back(GatherableType::SpiritHerb, s.x, s.y);
+                      gatherables.back().setSprite(gatherImg[0]); break;
+            case 'o': gatherables.emplace_back(GatherableType::IronOre, s.x, s.y);
+                      gatherables.back().setSprite(gatherImg[1]); break;
+            case 't': gatherables.emplace_back(GatherableType::Tree, s.x, s.y);
+                      gatherables.back().setSprite(gatherImg[2]); break;
+        }
+    }
+
+    for (Monster& m : monsters) m.setTarget(&player);
+
+    float px = map.pixelW() / 2, py = map.pixelH() / 2;
+    if (!map.findSpawn(spawnCode, px, py)) std::fprintf(stderr, "PlayScene: map has no '%c', using center\n", spawnCode);
+    player.setPosition(px, py);
+
+    camera.follow(player.centerX(), player.centerY(), map.pixelW(), map.pixelH(), screenW, screenH);
+}
+
+void PlayScene::moveWithCollision(Character& c, double dt) {
+    float oldX = c.getX(), oldY = c.getY();
+    c.update(dt);
+    if (!map.blocks(c.hitbox())) return;
+
+    float newX = c.getX(), newY = c.getY();
+    c.setPosition(newX, oldY);
+    if (!map.blocks(c.hitbox())) return; // 只保留 X 方向的移動
+    c.setPosition(oldX, newY);
+    if (!map.blocks(c.hitbox())) return;
+    c.setPosition(oldX, oldY); // 兩個方向都會撞：不動
+}
+
+void PlayScene::startPortal() {
+    pendingMap = mapInfo(currentMap).portalTo;
+    fade = Fade::Out;
+    fadeTimer = FADE_TIME;
+    for (bool& k : keys) k = false;
+}
+
+void PlayScene::updateFade(double dt) {
+    fadeTimer -= dt;
+    if (fadeTimer > 0) return;
+
+    if (fade == Fade::Out) {
+        loadMap(pendingMap, '*');
+       setMessage(std::string("Entered ") + mapInfo(currentMap).name);
+       fade = Fade::In;
+       fadeTimer = FADE_TIME;
+    } else {
+        fade = Fade::None;
+    }
+}
+
+void PlayScene::respawnInVillage() {
+    if (currentMap != MapId::Village) loadMap(MapId::Village, '@');
+    float x = 0, y = 0;
+    map.findSpawn('@', x, y);
+    player.onDeath(x, y);
 }
 
 void PlayScene::updateGathering(double dt) {
@@ -193,13 +280,45 @@ void PlayScene::setMessage(const std::string& text) {
 }
 
 void PlayScene::draw() {
-    al_clear_to_color(al_map_rgb(20, 20, 30));
-    for (const Gatherable& g : gatherables) g.draw(0, 0);
-    for (const Monster& m : monsters) m.draw(0, 0);
-    player.draw(0, 0);
-    
+    al_clear_to_color(al_map_rgb(0, 0, 0));
+    map.drawGround(camera.x, camera.y, screenW, screenH);
+    drawWorld();
+
     drawHud();
-    al_flip_display();
+
+    if (fade != Fade::None) {
+        float t = std::min(1.0f, 1.0f - fadeTimer / FADE_TIME);
+        float alpha = (fade == Fade::Out) ? t : 1.0f - t;
+        al_draw_filled_rectangle(0, 0, screenW, screenH, al_map_rgba(0, 0, 0, (int)(alpha * 255)));
+    }
+}
+
+void PlayScene::drawWorld() {
+    struct DrawItem {
+        float footY;
+        const Entity* entity;
+        const MapObject* object;
+    };
+    std::vector<DrawItem> items;
+    for (const MapObject& obj : map.getObjects()) 
+        items.push_back({ map.objectBottom(obj), nullptr, &obj });
+    for (const Gatherable& g : gatherables) items.push_back({ g.getY() + g.hitbox().h, &g, nullptr });
+    for (const Monster& m : monsters)       items.push_back({ m.getY() + m.hitbox().h, &m, nullptr });
+    items.push_back({ player.getY() + player.hitbox().h, &player, nullptr });
+
+    std::sort(items.begin(), items.end(),
+              [](const DrawItem& a, const DrawItem& b) { return a.footY < b.footY; });
+
+    for (const DrawItem& it : items) {
+        if (it.object) {
+            map.drawObject(*it.object, camera.x, camera.y);
+        } else if (it.entity->isAlive()) {
+            Rect r = it.entity->hitbox();
+            al_draw_filled_ellipse(r.x + r.w / 2 - camera.x, r.y + r.h - 2 - camera.y,
+                                    r.w * 0.45f, r.w * 0.18f, al_map_rgba(0, 0, 0, 70));
+            it.entity->draw(camera.x, camera.y);
+        }
+    }
 }
 
 void PlayScene::drawHud() {
@@ -221,11 +340,20 @@ void PlayScene::drawHud() {
     if (player.foundationPillActive()) slots += "   *Foundation Pill active*";
     al_draw_text(font, white, 10, 40, 0, slots.c_str());
 
+
+    // 右下角顯示目前地圖；站在傳送門上時提示按 E
+    al_draw_text(font, al_map_rgb(255, 230, 120), screenW - 10, screenH - 20, ALLEGRO_ALIGN_RIGHT,
+                 mapInfo(currentMap).name);
+    if (fade == Fade::None && map.onPortal(player.hitbox()))
+        al_draw_textf(font, al_map_rgb(150, 220, 255), screenW / 2, screenH / 2 - 40, ALLEGRO_ALIGN_CENTRE,
+                      "[E] Go to %s", mapInfo(mapInfo(currentMap).portalTo).name);
+
+
     if (showInventory) player.getInventory().draw(font, screenW - 230, 10, bagIndex);
     if (showCrafting) Crafting::drawPanel(font, player.getInventory(), craftIndex, 10, 60);
 
     al_draw_text(font, al_map_rgb(180, 180, 180), 10, screenH - 20, 0,
-                 "WASD: move  J: attack  K: breakthrough  C: +100 (cheat)  ESC: quit");
+                 "WASD: move  Q: attack  E: gather/portal  K: breakthrough  C: +100 (cheat)  ESC: quit");
     if (messageTimer > 0)
         al_draw_text(font, al_map_rgb(255, 230, 120), screenW / 2, screenH - 45, ALLEGRO_ALIGN_CENTRE,
                      message.c_str());
