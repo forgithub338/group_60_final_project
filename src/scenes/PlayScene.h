@@ -70,6 +70,8 @@ private:
     Player player;
     ALLEGRO_BITMAP* playerImg[8] = {};
     std::vector<Monster> monsters;
+    ALLEGRO_BITMAP* slimeImg[3] = {};
+    ALLEGRO_BITMAP* wolfImg[7] = {};
     std::vector<Bear> bears;
     ALLEGRO_BITMAP* bearImg[7] = {};
     std::vector<Gatherable> gatherables;

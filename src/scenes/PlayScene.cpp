@@ -42,6 +42,18 @@ PlayScene::PlayScene(const ALLEGRO_FONT* font, int screenW, int screenH, RunStat
     if (allLoaded(playerImg, 8)) player.setFrames(playerImg);
     else std::fprintf(stderr, "PlayScene: some player images failed to load (check paths)\n");
     
+    const char* slimeFiles[3] = { "idle", "squash", "jump"};
+    for (int i=0;i<3;i++) {
+        slimeImg[i] = al_load_bitmap(("assets/images/slime/slime_" + std::string(slimeFiles[i]) + ".png").c_str());
+        if (!slimeImg[i]) std::fprintf(stderr, "PlayScene: can't load slime_%s.png\n", slimeFiles[i]);
+    }
+    
+    const char* wolfFiles[7] = { "right_0", "right_1", "run", "attack_0", "attack_1", "down_0", "up_0" };
+     for (int i = 0; i < 7; i++) {
+        wolfImg[i] = al_load_bitmap(("assets/images/wolf/wolf_" + std::string(wolfFiles[i]) + ".png").c_str());
+        if (!wolfImg[i]) std::fprintf(stderr, "PlayScene: can't load wolf_%s.png\n", wolfFiles[i]);
+    }
+
     const char* bearFiles[7] = { "right_0", "right_1", "charge", "attack_0", "attack_1", "down_0", "up_0" };
     for (int i = 0; i < 7; i++) {
         bearImg[i] = al_load_bitmap(("assets/images/bear/bear_" + std::string(bearFiles[i]) + ".png").c_str());
@@ -65,6 +77,8 @@ PlayScene::PlayScene(const ALLEGRO_FONT* font, int screenW, int screenH, RunStat
 PlayScene::~PlayScene() {
     if (beep) al_destroy_sample(beep);
     for (ALLEGRO_BITMAP* b : playerImg) if (b) al_destroy_bitmap(b);
+    for (ALLEGRO_BITMAP* b : slimeImg) if (b) al_destroy_bitmap(b);
+    for (ALLEGRO_BITMAP* b : wolfImg) if (b) al_destroy_bitmap(b);
     for (ALLEGRO_BITMAP* b : bearImg) if (b) al_destroy_bitmap(b);
     for (ALLEGRO_BITMAP* b : gatherImg) if (b) al_destroy_bitmap(b);
     for (ALLEGRO_BITMAP* b : npcSprite) if (b) al_destroy_bitmap(b);
@@ -248,8 +262,14 @@ void PlayScene::loadMap(MapId id, char spawnCode) {
     npcs.clear();
     for (const Spawn& s : map.getSpawns()) {
         switch (s.code) {
-            case 'S': monsters.emplace_back(MonsterType::Slime, s.x, s.y); break;
-            case 'W': monsters.emplace_back(MonsterType::Wolf, s.x, s.y); break;
+            case 'S': 
+                monsters.emplace_back(MonsterType::Slime, s.x, s.y); 
+                if (allLoaded(slimeImg, 3)) monsters.back().setFrames(slimeImg);
+                break;
+            case 'W': 
+                monsters.emplace_back(MonsterType::Wolf, s.x, s.y);
+                if (allLoaded(wolfImg, 7)) monsters.back().setFrames(wolfImg);
+                break;
             case 'X': {
                 bears.emplace_back(s.x, s.y);
                 bears.back().setFrames(bearImg);

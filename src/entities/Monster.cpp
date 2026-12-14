@@ -7,6 +7,8 @@ namespace {
     constexpr float LEASH_RANGE = 300;
     constexpr float RESPAWN_TIME = 8.0f;
     constexpr float ATTACK_REACH = 4;
+
+    constexpr float ATTACK_ANIM_TIME = 0.3f;
 }
 
 const MonsterStats& Monster::statsFor(MonsterType type) {
@@ -32,6 +34,9 @@ Monster::Monster(MonsterType type, float x, float y) : Character(x, y, statsFor(
 
 void Monster::update(double dt) {
     tickTimers(dt);
+    animTimer += dt;
+    if (attackAnimTimer > 0) attackAnimTimer -= dt;
+    moveDX = moveDY = 0;
 
     if (!alive) {
         respawnTimer -= dt;
@@ -62,11 +67,17 @@ void Monster::update(double dt) {
             break;
     }
 
+    float oldX = x, oldY = y;
+
     switch (state) {
         case State::Wander: wander(dt); break;
         case State::Chase: chase(dt); break;
         case State::Return: returnHome(dt); break;
     }
+
+    moveDX = x - oldX;
+    moveDY = y - oldY;
+    if (std::fabs(moveDX) > 0.01f) facingRight = moveDX > 0;
 }
 
 void Monster::wander(double dt) {
@@ -96,6 +107,8 @@ void Monster::chase(double dt) {
     if (reach.intersects(target->hitbox())) {
         if (attackReady()) {
             target->takeDamage(atk);
+            attackAnimTimer = ATTACK_ANIM_TIME;
+            if (std::fabs(target->centerX() - centerX() > 1)) facingRight = target->centerX() > centerX();
             AudioManager::play("player_hurt");
             startAttackCooldown();
         }
@@ -128,6 +141,44 @@ float Monster::distanceTo(float tx, float ty) const {
     return std::sqrt(dx*dx + dy*dy);
 }
 
+// animations
+// 靈液怪：移動時一直「壓扁 -> 彈起來 -> 落地」循環；站著時偶爾壓扁一下像在呼吸
+ALLEGRO_BITMAP* Monster::slimeFrame() const {
+    if (attackAnimTimer > 0) return frames[2];                 // 撲上去 = jump
+
+    bool moving = std::fabs(moveDX) + std::fabs(moveDY) > 0.01f;
+    if (moving) {
+        float t = std::fmod(animTimer, 0.6f);                  // 0.6 秒跳一次
+        if (t < 0.15f) return frames[1];                       // squash：蓄力
+        if (t < 0.40f) return frames[2];                       // jump：在空中
+        return frames[0];                                      // idle：落地
+    }
+    return std::fmod(animTimer, 1.2f) < 0.15f ? frames[1] : frames[0];
+}
+
+// 妖狼：追人時用跑步圖，閒晃時慢慢走，幾乎直上直下時用上 / 下的圖
+ALLEGRO_BITMAP* Monster::wolfFrame() const {
+    if (attackAnimTimer > 0)                                   // 咬：前半 attack_0、後半 attack_1
+        return attackAnimTimer > ATTACK_ANIM_TIME / 2 ? frames[3] : frames[4];
+
+    bool moving = std::fabs(moveDX) + std::fabs(moveDY) > 0.01f;
+    if (!moving) return frames[0];
+
+    if (std::fabs(moveDY) > std::fabs(moveDX) * 1.5f)          // 幾乎垂直移動
+        return moveDY > 0 ? frames[5] : frames[6];
+
+    if (state == State::Chase)                                 // 追人：run 和 right_1 快速輪流
+        return (int)(animTimer / 0.12f) % 2 ? frames[2] : frames[1];
+    return frames[(int)(animTimer / 0.25f) % 2];               // 閒晃：right_0 / right_1
+}
+
+// 依照怪物種類挑圖。兩種怪的圖都是朝右畫的，所以朝左就翻轉
+ALLEGRO_BITMAP* Monster::currentFrame(bool& flip) const {
+    flip = !facingRight;
+    if (!frames) return nullptr;
+    return isType(MonsterType::Wolf) ? wolfFrame() : slimeFrame();
+}
+
 std::vector<ItemStack> Monster::rollDrops() const {
     std::vector<ItemStack> result;
     for (const Drop& d : stats->drops) {
@@ -140,6 +191,20 @@ std::vector<ItemStack> Monster::rollDrops() const {
 
 void Monster::draw(float camX, float camY) const {
     if (!alive) return;
-    Character::draw(camX, camY);
+    float sx = x - camX; float sy = y - camY;
+
+    bool flip = false;
+    ALLEGRO_BITMAP* img = currentFrame(flip);   
+    if (img) {
+        // 圖的「底部中央」對齊碰撞框的底部中央（圖的大小直接問 bitmap，靈液怪 40、妖狼 48 都通用）
+        float iw = al_get_bitmap_width(img), ih = al_get_bitmap_height(img);
+        float dx = sx + w / 2 - iw / 2;
+        float dy = sy + h - ih;
+        ALLEGRO_COLOR tint = hurtTimer > 0 ? al_map_rgb(255, 110, 110) : al_map_rgb(255, 255, 255);
+        al_draw_tinted_bitmap(img, tint, dx, dy, flip ? ALLEGRO_FLIP_HORIZONTAL : 0);
+    } else {
+        Character::draw(camX, camY);   // 圖沒載到 -> 維持原本的色塊
+    }
+
     if (hp < maxHp) drawHpBar(x - camX, y - camY);
 }
