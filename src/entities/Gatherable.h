@@ -4,7 +4,7 @@
 #include "Inventory.h"
 #include <vector>
 
-enum class GatherableType { SpiritHerb, IronOre, Tree };
+enum class GatherableType { SpiritHerb, IronOre, Tree, FireFlower };
 
 struct GatherableStats {
     const char* name;

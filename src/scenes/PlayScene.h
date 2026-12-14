@@ -3,6 +3,7 @@
 #include "Scene.h"
 #include "Player.h"
 #include "Monster.h"
+#include "Bear.h"
 #include "Gatherable.h"    
 #include "Crafting.h"
 #include "TileMap.h"
@@ -68,6 +69,8 @@ private:
 
     Player player;
     std::vector<Monster> monsters;
+    std::vector<Bear> bears;
+    ALLEGRO_BITMAP* bearImg[7] = {};
     std::vector<Gatherable> gatherables;
 
     ALLEGRO_FONT* zhFont = nullptr;
@@ -79,7 +82,7 @@ private:
     DialogueBox dialogue;  
     DialogueAction pendingAction = DialogueAction::None;  
     TileMap map;
-    ALLEGRO_BITMAP* gatherImg[3] = {};
+    ALLEGRO_BITMAP* gatherImg[4] = {};
     Camera camera;
     MapId currentMap = MapId::Village;
 

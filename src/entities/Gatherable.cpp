@@ -11,15 +11,18 @@ const GatherableStats& Gatherable::statsFor(GatherableType type) {
     static const GatherableStats HERB = { "Spirit Herb", 20, 1.5f, 10.0f, al_map_rgb(60, 220, 90),
         // 掉落：{物品id, 最少, 最多, 機率}  所需工具 加速工具
         {{"spirit_herb", 1, 2, 1.0f}}, nullptr, nullptr };
-    static const GatherableStats ORE  = { "Iron Ore",    30, 3.0f, 15.0f, al_map_rgb(140, 140, 150),
+    static const GatherableStats ORE  = { "Iron Ore", 30, 3.0f, 15.0f, al_map_rgb(140, 140, 150),
         {{"iron_ore", 1, 2, 1.0f}, {"spirit_stone", 1, 1, 0.2f}}, "pickaxe", nullptr };
-    static const GatherableStats TREE = { "Tree",        32, 3.0f, 15.0f, al_map_rgb(40, 120, 50),
+    static const GatherableStats TREE = { "Tree", 32, 3.0f, 15.0f, al_map_rgb(40, 120, 50),
         {{"wood", 1, 2, 1.0f}}, nullptr, "axe" };
+    static const GatherableStats FIRE_FLOWER = { "Fire Flower", 24, 2.5f, 30.0f, al_map_rgb(220, 80, 60),
+        {{"fire_flower", 1, 1, 1.0f}}, nullptr, nullptr };
 
     switch (type) {
         case GatherableType::IronOre: return ORE;
         case GatherableType::SpiritHerb: return HERB;
-        case GatherableType::Tree:
+        case GatherableType::Tree: return TREE;
+        case GatherableType::FireFlower: return FIRE_FLOWER;
         default: return TREE;
     }
 }

@@ -47,7 +47,7 @@ namespace {
         { 'P', "assets/images/mapObject/portal.png",  2, 2, 0, true },
     };
 
-    const char SPAWN_CODES[] = "@*SWhot123";
+    const char SPAWN_CODES[] = "@*SWXhotr123";
 
     // 邊緣圖的檔名順序：上 下 左 右 左上 右上 左下 右下
     const char* EDGE_NAMES[8] = { "n", "s", "w", "e", "nw", "ne", "sw", "se" };

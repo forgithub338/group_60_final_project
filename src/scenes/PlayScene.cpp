@@ -28,10 +28,17 @@ PlayScene::PlayScene(const ALLEGRO_FONT* font, int screenW, int screenH, RunStat
         zhFont(al_load_ttf_font("assets/fonts/Cubic_11.ttf", 22, 0)), dialogue(uiFont()) {
     if (!zhFont) std::fprintf(stderr, "PlayScene: can't load assets/fonts/Cubic_11.ttf, Chinese text won't show\n");
     if (al_is_audio_installed()) beep = createBeep();
-        
+    
+    const char* bearFiles[7] = { "right_0", "right_1", "charge", "attack_0", "attack_1", "down_0", "up_0" };
+    for (int i = 0; i < 7; i++) {
+        bearImg[i] = al_load_bitmap(("assets/images/bear/bear_" + std::string(bearFiles[i]) + ".png").c_str());
+        if (!bearImg[i]) std::fprintf(stderr, "PlayScene: can't load bear_%s.png\n", bearFiles[i]);
+    }
+
     gatherImg[0] = al_load_bitmap("assets/images/mapObject/herb_bush.png");
     gatherImg[1] = al_load_bitmap("assets/images/mapObject/ore_vein.png");
     gatherImg[2] = al_load_bitmap("assets/images/mapObject/tree.png");
+    gatherImg[3] = al_load_bitmap("assets/images/mapObject/fire_flower_plant.png");
 
     const char* npcFiles[3] = { "elder", "smith", "herbalist" };
     for (int i=0;i<3;i++) {
@@ -44,6 +51,7 @@ PlayScene::PlayScene(const ALLEGRO_FONT* font, int screenW, int screenH, RunStat
 
 PlayScene::~PlayScene() {
     if (beep) al_destroy_sample(beep);
+    for (ALLEGRO_BITMAP* b : bearImg) if (b) al_destroy_bitmap(b);
     for (ALLEGRO_BITMAP* b : gatherImg) if (b) al_destroy_bitmap(b);
     for (ALLEGRO_BITMAP* b : npcSprite) if (b) al_destroy_bitmap(b);
     for (ALLEGRO_BITMAP* b : npcPortrait) if (b) al_destroy_bitmap(b);
@@ -144,6 +152,24 @@ void PlayScene::playerAttack() {
             setMessage(text);
         }
     }
+
+    for (Bear& b : bears) {
+        if (!b.isAlive() || !box.intersects(b.hitbox())) continue;
+        b.takeDamage(player.attackPower());
+        AudioManager::play("hit");    
+        if (b.isDead()) { // 剛被打死：給修為、擲掉落
+            stats.kills++;
+            player.addCultivation(b.getCultivationReward());
+            std::string text = std::string(b.getName()) + " killed! +" +
+                               std::to_string(b.getCultivationReward()) + " cultivation";
+            for (const ItemStack& item : b.rollDrops()) {
+                player.getInventory().add(item);
+                text += ", " + ItemDB::label(item.itemId) + " x" + std::to_string(item.count);
+            }
+            AudioManager::play("monster_die", 1.0f, 0.6f);
+            setMessage(text);
+        }
+    }
 }
 
 void PlayScene::update(double dt) {
@@ -178,6 +204,7 @@ void PlayScene::update(double dt) {
     moveWithCollision(player, dt);
 
    for (Monster& m : monsters) moveWithCollision(m, dt);
+   for (Bear& b : bears) moveWithCollision(b, dt);
 
     updateGathering(dt);
 
@@ -202,12 +229,18 @@ void PlayScene::loadMap(MapId id, char spawnCode) {
 
     // 舊地圖的怪物、採集物全部丟掉，照新地圖檔重新放
     monsters.clear();
+    bears.clear();
     gatherables.clear();
     npcs.clear();
     for (const Spawn& s : map.getSpawns()) {
         switch (s.code) {
             case 'S': monsters.emplace_back(MonsterType::Slime, s.x, s.y); break;
             case 'W': monsters.emplace_back(MonsterType::Wolf, s.x, s.y); break;
+            case 'X': {
+                bears.emplace_back(s.x, s.y);
+                bears.back().setFrames(bearImg);
+                break;
+            }
             // back() = 剛放進去的那個；順便套上圖片（圖片沒載到就維持原本的色塊）
             case 'h': gatherables.emplace_back(GatherableType::SpiritHerb, s.x, s.y);
                       gatherables.back().setSprite(gatherImg[0]); break;
@@ -215,6 +248,8 @@ void PlayScene::loadMap(MapId id, char spawnCode) {
                       gatherables.back().setSprite(gatherImg[1]); break;
             case 't': gatherables.emplace_back(GatherableType::Tree, s.x, s.y);
                       gatherables.back().setSprite(gatherImg[2]); break;
+            case 'r': gatherables.emplace_back(GatherableType::FireFlower, s.x, s.y);
+                      gatherables.back().setSprite(gatherImg[3]); break;
             case '1': case '2': case '3': {
                 int i = s.code - '1';
                 npcs.emplace_back((NpcId)i, s.x, s.y);
@@ -225,6 +260,7 @@ void PlayScene::loadMap(MapId id, char spawnCode) {
     }
 
     for (Monster& m : monsters) m.setTarget(&player);
+    for (Bear& b : bears) b.setTarget(&player);
 
     float px = map.pixelW() / 2, py = map.pixelH() / 2;
     if (!map.findSpawn(spawnCode, px, py)) std::fprintf(stderr, "PlayScene: map has no '%c', using center\n", spawnCode);
@@ -464,6 +500,7 @@ void PlayScene::drawWorld() {
         items.push_back({ map.objectBottom(obj), nullptr, &obj });
     for (const Gatherable& g : gatherables) items.push_back({ g.getY() + g.hitbox().h, &g, nullptr });
     for (const Monster& m : monsters) items.push_back({ m.getY() + m.hitbox().h, &m, nullptr });
+    for (const Bear& b : bears) items.push_back({ b.getY() + b.hitbox().h, &b, nullptr });
     for (const NPC& n : npcs) items.push_back({ n.getY() + n.hitbox().h, &n, nullptr });
     items.push_back({ player.getY() + player.hitbox().h, &player, nullptr });
 
@@ -515,6 +552,8 @@ void PlayScene::drawHud() {
         al_draw_text(uiFont(), al_map_rgb(0, 0, 0), screenW - 12 + 2, 12 + 2, ALLEGRO_ALIGN_RIGHT, tracker.c_str());
         al_draw_text(uiFont(), al_map_rgb(255, 230, 120), screenW - 12, 12, ALLEGRO_ALIGN_RIGHT, tracker.c_str());
     }
+
+    for (const Bear& b : bears) b.drawBossBar(uiFont(), screenW);
 
     if (showInventory) player.getInventory().draw(font, screenW - 230, 10, bagIndex);
     if (showCrafting) Crafting::drawPanel(font, player.getInventory(), craftIndex, 10, 60);
