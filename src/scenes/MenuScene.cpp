@@ -39,11 +39,15 @@ void MenuScene::handleEvent(const ALLEGRO_EVENT& ev) {
         switch (ev.keyboard.keycode) {
         case ALLEGRO_KEY_UP:
         case ALLEGRO_KEY_W:
+        case ALLEGRO_KEY_LEFT:
+        case ALLEGRO_KEY_A:
             selected = (selected - 1 + count) % count;   
             AudioManager::play("ui_click");
             break;
         case ALLEGRO_KEY_DOWN:
         case ALLEGRO_KEY_S:
+        case ALLEGRO_KEY_RIGHT:
+        case ALLEGRO_KEY_D:
             selected = (selected + 1) % count; 
             AudioManager::play("ui_click");    
             break;

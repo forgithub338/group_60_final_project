@@ -11,6 +11,7 @@
 #include "Quest.h"
 #include "NpcDialogue.h"
 #include "DialogueBox.h"
+#include "RunStats.h"
 #include <allegro5/allegro.h>
 #include <allegro5/allegro_audio.h>
 #include <allegro5/allegro_font.h>
@@ -22,12 +23,15 @@ enum class MapId { Village, Wilds };
 
 class PlayScene : public Scene {
 public:
-    PlayScene(const ALLEGRO_FONT* font, int screenW, int screenH);
+    PlayScene(const ALLEGRO_FONT* font, int screenW, int screenH, RunStats& stats);
     ~PlayScene() override;
 
     void handleEvent(const ALLEGRO_EVENT& ev) override;
     void update(double dt) override;
     void draw() override;
+
+protected:
+    void onResume() override;
 
 private:
     void drawHud();
@@ -51,7 +55,6 @@ private:
     NPC* nearbyNpc();
     void talkTo(const NPC& npc);
     void finishDialogue();
-    bool blocked(const Rect& r) const;
     void drawNpcLabels();
 
     void setMessage(const std::string& text);
@@ -59,6 +62,8 @@ private:
 
     const ALLEGRO_FONT* font; 
     int screenW, screenH;
+    RunStats& stats;
+    double victoryTimer = -1;
     ALLEGRO_SAMPLE* beep = nullptr; 
 
     Player player;

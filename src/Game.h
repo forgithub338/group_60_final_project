@@ -1,6 +1,7 @@
 #ifndef GAME_H
 #define GAME_H
 #include "Scene.h"
+#include "RunStats.h"
 #include <allegro5/allegro.h>
 #include <allegro5/allegro_font.h>
 #include <memory>
@@ -25,6 +26,8 @@ private:
     ALLEGRO_FONT* font = nullptr;
 
     std::unique_ptr<Scene> scene;
+    std::unique_ptr<Scene> pausedPlay;
+    RunStats stats;
 
     bool running = true;
     bool needRedraw = false;

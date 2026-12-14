@@ -23,8 +23,8 @@ namespace {
     constexpr float FADE_TIME = 0.35f;
 }
 
-PlayScene::PlayScene(const ALLEGRO_FONT* font, int screenW, int screenH) 
-    : font(font), screenW(screenW), screenH(screenH), player(screenW / 2.0f - 16, screenH / 2.0f - 16), 
+PlayScene::PlayScene(const ALLEGRO_FONT* font, int screenW, int screenH, RunStats& stats) 
+    : font(font), screenW(screenW), screenH(screenH), stats(stats), player(screenW / 2.0f - 16, screenH / 2.0f - 16), 
         zhFont(al_load_ttf_font("assets/fonts/Cubic_11.ttf", 22, 0)), dialogue(uiFont()) {
     if (!zhFont) std::fprintf(stderr, "PlayScene: can't load assets/fonts/Cubic_11.ttf, Chinese text won't show\n");
     if (al_is_audio_installed()) beep = createBeep();
@@ -73,7 +73,9 @@ void PlayScene::handleEvent(const ALLEGRO_EVENT& ev) {
                     if (result == BreakthroughResult::Success) {
                         AudioManager::play("breakthrough_success");
                         setMessage(std::string("Breakthrough! Now ") + player.realmLabel());
+                        if (player.reachedFoundation()) victoryTimer = 0.3;
                     } else if (result == BreakthroughResult::Failed) {
+                        stats.failedBreakthroughs++;
                         AudioManager::play("breakthrough_fail");
                         setMessage("Breakthrough failed... lost some cultivation");
                     } else if (result == BreakthroughResult::NotEnough) {
@@ -129,6 +131,7 @@ void PlayScene::playerAttack() {
         m.takeDamage(player.attackPower());
         AudioManager::play("hit");    
         if (m.isDead()) { // 剛被打死：給修為、擲掉落
+            stats.kills++;
             player.addCultivation(m.getCultivationReward());
             if (m.isType(MonsterType::Slime)) quest.onSlimeKilled();
             std::string text = std::string(m.getName()) + " killed! +" +
@@ -144,11 +147,22 @@ void PlayScene::playerAttack() {
 }
 
 void PlayScene::update(double dt) {
+    stats.playTime += dt;
     if (messageTimer > 0) messageTimer -= dt;
 
     if (fade != Fade::None) {
         updateFade(dt);
         return;
+    }
+
+    if (victoryTimer > 0) {
+        victoryTimer -= dt;
+        if (victoryTimer <= 0) {
+            stats.realmName = player.realmName();
+            stats.realmLabel = player.realmLabel();
+            changeTo(SceneId::Victory);
+            return;
+        }
     }
 
     // NPC 對話中：世界暫停
@@ -168,8 +182,14 @@ void PlayScene::update(double dt) {
     updateGathering(dt);
 
     if (player.isDead()) {
+        int before = player.getCultivation();
         respawnInVillage();
-        setMessage("You died! Lost 20% cultivation");
+        stats.lastLoss = before - player.getCultivation();
+        stats.deaths++;
+        stats.realmName = player.realmName();
+        stats.realmLabel = player.realmLabel();
+        changeTo(SceneId::Death);
+        return;
     }
 
     // 鏡頭跟著主角的中心
@@ -322,6 +342,11 @@ void PlayScene::respawnInVillage() {
     float x = 0, y = 0;
     map.findSpawn('@', x, y);
     player.onDeath(x, y);
+}
+
+void PlayScene::onResume() {
+    for (bool& k : keys) k = false;
+    setMessage("You respawned in Qingyun Village");
 }
 
 void PlayScene::updateGathering(double dt) {

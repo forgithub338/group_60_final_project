@@ -3,6 +3,8 @@
 #include "MenuScene.h"
 #include "AboutScene.h"
 #include "PlayScene.h"
+#include "DeathScene.h"
+#include "VictoryScene.h"
 #include <allegro5/allegro_primitives.h>
 #include <allegro5/allegro_image.h>
 #include <allegro5/allegro_ttf.h>
@@ -45,7 +47,8 @@ bool Game::init() {
 
 void Game::switchTo(SceneId id) {
     switch (id) {
-        case SceneId::Menu:  
+        case SceneId::Menu:
+            pausedPlay.reset();
             scene = std::make_unique<MenuScene>(font);
             AudioManager::playBgm("bgm_menu"); 
             break;
@@ -54,8 +57,28 @@ void Game::switchTo(SceneId id) {
             AudioManager::playBgm("bgm_menu");
             break;
         case SceneId::Play:  
-            scene = std::make_unique<PlayScene>(font, SCREEN_W, SCREEN_H); 
+            pausedPlay.reset();
+            stats = RunStats();
+            scene = std::make_unique<PlayScene>(font, SCREEN_W, SCREEN_H, stats); 
             AudioManager::playBgm("bgm_village");
+            break;
+        case SceneId::Death:
+            pausedPlay = std::move(scene);
+            scene = std::make_unique<DeathScene>(font, stats);
+            AudioManager::playBgm("bgm_death", false);
+            break;
+        case SceneId::Resume:
+            if (pausedPlay) {
+                scene = std::move(pausedPlay);
+                scene->resume();
+                AudioManager::playBgm("bgm_village");
+            } else {
+                scene = std::make_unique<MenuScene>(font);
+            }
+            break;
+        case SceneId::Victory:
+            scene = std::make_unique<VictoryScene>(font, stats);
+            AudioManager::playBgm("bgm_victory", false);
             break;
         case SceneId::Quit:  running = false; break;
         case SceneId::None:  break;
