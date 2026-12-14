@@ -22,8 +22,8 @@ namespace {
 
     const RealmInfo& info(Realm r) { return REALMS[static_cast<int>(r)]; }
 
-    constexpr float PLAYER_SIZE = 32;
-    constexpr float ATTACK_RANGE = 36;
+    constexpr float PLAYER_SIZE = 32;     // 碰撞框 32×32 = 腳底那一塊（圖放大兩倍，但碰撞框不變，才走得過一格寬的路）
+    constexpr float ATTACK_RANGE = 56;    // 圖放大後劍也變長，攻擊範圍 36 -> 56
     constexpr float FAIL_LOSS = 0.3f;
     constexpr float DEATH_LOSS = 0.2f;
     constexpr float BASE_COOLDOWN = 0.4f;
@@ -31,8 +31,6 @@ namespace {
 
     constexpr float SWING_TIME = 0.2f;
     constexpr float WALK_FRAME = 0.15f;
-    constexpr float DRAW_OFFSET_X = 8;
-    constexpr float DRAW_OFFSET_Y = 16;
 }
 
 Player::Player(float x, float y) : Character(x, y, PLAYER_SIZE, PLAYER_SIZE, 100, 10, 2) {
@@ -105,8 +103,13 @@ void Player::draw(float camX, float camY) const {
     if (img) {
         // 被打到時染紅（al_draw_tinted_bitmap 會把每個像素的顏色乘上 tint）
         ALLEGRO_COLOR tint = hurtTimer > 0 ? al_map_rgb(255, 110, 110) : al_map_rgb(255, 255, 255);
-        al_draw_tinted_bitmap(img, tint, x - camX - DRAW_OFFSET_X, y - camY - DRAW_OFFSET_Y,
-                              flip ? ALLEGRO_FLIP_HORIZONTAL : 0);
+        // 放大 SPRITE_SCALE 倍來畫；圖的「底部中央」對齊碰撞框的底部中央（腳踩在碰撞框上）
+        float bw = al_get_bitmap_width(img), bh = al_get_bitmap_height(img);
+        float dw = bw * SPRITE_SCALE, dh = bh * SPRITE_SCALE;
+        float dx = x - camX + w / 2 - dw / 2;
+        float dy = y - camY + h - dh;
+        al_draw_tinted_scaled_bitmap(img, tint, 0, 0, bw, bh, dx, dy, dw, dh,
+                                     flip ? ALLEGRO_FLIP_HORIZONTAL : 0);
     } else {
         Character::draw(camX, camY);   // 圖沒載到 -> 維持原本的色塊
     }

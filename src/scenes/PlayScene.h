@@ -58,6 +58,12 @@ private:
     void finishDialogue();
     void drawNpcLabels();
 
+    // 互動提示：靠近時頭上浮出 [E] 對話 / [E] 傳送 / [E] 採集
+    // 同時靠近好幾個時的優先順序：NPC > 傳送門 > 採集物（跟按 E 實際做的事一樣）
+    Gatherable* nearbyGatherable();
+    void drawInteractPrompts();
+    void drawPrompt(float worldCX, float worldTopY, const char* text, ALLEGRO_COLOR color);
+
     void setMessage(const std::string& text);
     ALLEGRO_SAMPLE* createBeep();
 
@@ -106,4 +112,4 @@ private:
     int craftIndex = 0;
     int bagIndex = 0;
 };
-#endif
+#endif

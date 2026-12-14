@@ -17,6 +17,8 @@ public:
     void setMoveDir(int dx, int dy);
     void update(double dt) override;
     void draw(float camX, float camY) const override;
+    // 主角圖 48×48，人物實際從第 15 列畫到底（上面是透明），放大後頭頂 = 腳底往上 33×SPRITE_SCALE
+    float visualTop() const override { return y + h - 33 * SPRITE_SCALE; }
 
     // 戰鬥
     bool tryAttack();

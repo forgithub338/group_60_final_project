@@ -6,15 +6,16 @@
 namespace {
     constexpr float LEASH_RANGE = 300;
     constexpr float RESPAWN_TIME = 8.0f;
-    constexpr float ATTACK_REACH = 4;
+    constexpr float ATTACK_REACH = 8;     // 怪物變大後，咬人的距離也放寬一點（4 -> 8）
 
     constexpr float ATTACK_ANIM_TIME = 0.3f;
 }
 
 const MonsterStats& Monster::statsFor(MonsterType type) {
-    static const MonsterStats SLIME = { "Slime", 28,  40,  6,  0,  60, 150, 1.0f, 15,
+    // size = 碰撞框邊長。圖放大兩倍後，碰撞框也跟著調大到差不多包住身體（靈液怪 28 -> 44、妖狼 36 -> 52）
+    static const MonsterStats SLIME = { "Slime", 44,  40,  6,  0,  60, 150, 1.0f, 15,
         al_map_rgb(90, 160, 230), {{"slime_gel", 1, 2, 1.0f}, {"spirit_herb", 1, 1, 0.3f}}};
-    static const MonsterStats WOLF  = { "Wolf",  36,  90, 14,  3, 110, 220, 0.8f, 40,
+    static const MonsterStats WOLF  = { "Wolf",  52,  90, 14,  3, 110, 220, 0.8f, 40,
         al_map_rgb(150, 110, 80), {{"wolf_fang", 1, 1, 0.8f}, {"wolf_pelt", 1, 1, 0.5f}}};
 
     switch (type) {
@@ -197,14 +198,17 @@ void Monster::draw(float camX, float camY) const {
     ALLEGRO_BITMAP* img = currentFrame(flip);   
     if (img) {
         // 圖的「底部中央」對齊碰撞框的底部中央（圖的大小直接問 bitmap，靈液怪 40、妖狼 48 都通用）
-        float iw = al_get_bitmap_width(img), ih = al_get_bitmap_height(img);
+        // 畫的時候放大 SPRITE_SCALE 倍
+        float bw = al_get_bitmap_width(img), bh = al_get_bitmap_height(img);
+        float iw = bw * SPRITE_SCALE, ih = bh * SPRITE_SCALE;
         float dx = sx + w / 2 - iw / 2;
         float dy = sy + h - ih;
         ALLEGRO_COLOR tint = hurtTimer > 0 ? al_map_rgb(255, 110, 110) : al_map_rgb(255, 255, 255);
-        al_draw_tinted_bitmap(img, tint, dx, dy, flip ? ALLEGRO_FLIP_HORIZONTAL : 0);
+        al_draw_tinted_scaled_bitmap(img, tint, 0, 0, bw, bh, dx, dy, iw, ih,
+                                     flip ? ALLEGRO_FLIP_HORIZONTAL : 0);
     } else {
         Character::draw(camX, camY);   // 圖沒載到 -> 維持原本的色塊
     }
 
     if (hp < maxHp) drawHpBar(x - camX, y - camY);
-}
+}

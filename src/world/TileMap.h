@@ -6,7 +6,8 @@
 #include <vector>
 
 enum class Ground { Grass, Path, Stone, Rock, Water, Bridge, COUNT };
-enum class ObjectType { House, Tree, Fence, Boulder, Forge, Furnace, Portal, COUNT };
+// 樹已經改成可採集物件（Gatherable），不在這裡了
+enum class ObjectType { House, Fence, Boulder, Forge, Furnace, Portal, COUNT };
 
 struct MapObject {
     ObjectType type;
@@ -36,6 +37,8 @@ public:
 
     bool blocks(const Rect& r) const;
     bool onPortal(const Rect& r) const;
+    // 站在傳送門上就把那個傳送門的範圍放進 out（用來把 [E] 傳送 提示畫在門上）
+    bool portalAt(const Rect& r, Rect& out) const;
     bool findSpawn(char code, float& outX, float& outY) const;
 
     const std::vector<Spawn> getSpawns() const { return spawns; }
@@ -63,4 +66,4 @@ private:
 
 };
 
-#endif
+#endif

@@ -280,7 +280,8 @@ void PlayScene::loadMap(MapId id, char spawnCode) {
                       gatherables.back().setSprite(gatherImg[0]); break;
             case 'o': gatherables.emplace_back(GatherableType::IronOre, s.x, s.y);
                       gatherables.back().setSprite(gatherImg[1]); break;
-            case 't': gatherables.emplace_back(GatherableType::Tree, s.x, s.y);
+            case 't': case 'T':   // 大樹 T 和小樹 t 統一成可以砍的樹
+                      gatherables.emplace_back(GatherableType::Tree, s.x, s.y);
                       gatherables.back().setSprite(gatherImg[2]); break;
             case 'r': gatherables.emplace_back(GatherableType::FireFlower, s.x, s.y);
                       gatherables.back().setSprite(gatherImg[3]); break;
@@ -367,18 +368,59 @@ void PlayScene::finishDialogue() {
 void PlayScene::drawNpcLabels() {
     const ALLEGRO_FONT* f = uiFont();
     float lineH = al_get_font_line_height(f);
-    NPC* near = dialogue.isOpen() ? nullptr : nearbyNpc();
+    NPC* near = (dialogue.isOpen() || fade != Fade::None) ? nullptr : nearbyNpc();
     for (const NPC& n : npcs) {
         float sx = n.centerX() - camera.x;
-        float sy = n.getY() - camera.y - lineH - 4;
+        float sy = n.visualTop() - camera.y - lineH - 4;   // 名字畫在「圖」的上面（圖比碰撞框高）
         // 名字：黑色陰影 + 白字
         al_draw_text(f, al_map_rgb(0, 0, 0), sx + 2, sy + 2, ALLEGRO_ALIGN_CENTRE, n.getName());
         al_draw_text(f, al_map_rgb(255, 255, 255), sx, sy, ALLEGRO_ALIGN_CENTRE, n.getName());
         // 站在旁邊：名字上面再浮一個「[E] 對話」
-        if (&n == near) {
-            float bob = std::sin(al_get_time() * 5) * 3;   // 上下飄
-            al_draw_text(f, al_map_rgb(255, 230, 120), sx, sy - lineH - 2 + bob, ALLEGRO_ALIGN_CENTRE, "[E] 對話");
-        }
+        if (&n == near) drawPrompt(n.centerX(), n.visualTop() - lineH - 4, "[E] 對話", al_map_rgb(255, 230, 120));
+    }
+}
+
+// 在世界座標 (worldCX, worldTopY) 的正上方畫一個上下飄的提示字（黑色陰影 + 彩色字）
+void PlayScene::drawPrompt(float worldCX, float worldTopY, const char* text, ALLEGRO_COLOR color) {
+    const ALLEGRO_FONT* f = uiFont();
+    float lineH = al_get_font_line_height(f);
+    float bob = std::sin(al_get_time() * 5) * 3;   // 上下飄
+    float sx = worldCX - camera.x;
+    float sy = worldTopY - camera.y - lineH - 2 + bob;
+    al_draw_text(f, al_map_rgb(0, 0, 0), sx + 2, sy + 2, ALLEGRO_ALIGN_CENTRE, text);
+    al_draw_text(f, color, sx, sy, ALLEGRO_ALIGN_CENTRE, text);
+}
+
+// 找主角搆得到、而且最近的採集物（好幾個疊在一起時，採離自己最近的那個）
+Gatherable* PlayScene::nearbyGatherable() {
+    Gatherable* best = nullptr;
+    float bestDist = 1e9f;
+    for (Gatherable& g : gatherables) {
+        if (!g.inReach(player.hitbox())) continue;
+        float dx = g.centerX() - player.centerX(), dy = g.centerY() - player.centerY();
+        float d = dx * dx + dy * dy;
+        if (d < bestDist) { bestDist = d; best = &g; }
+    }
+    return best;
+}
+
+// 傳送門和採集物的 [E] 提示（NPC 的在 drawNpcLabels 裡，跟名字一起畫）
+void PlayScene::drawInteractPrompts() {
+    if (dialogue.isOpen() || fade != Fade::None || !player.isAlive()) return;
+    if (nearbyNpc()) return;   // NPC 優先：旁邊有 NPC 時按 E 是對話，就不顯示別的提示
+
+    Rect portal;
+    if (map.portalAt(player.hitbox(), portal)) {
+        // 畫在傳送門上方；主角站在門上時頭可能比門還高，就畫在主角頭上，免得被蓋住
+        float top = std::min(portal.y, player.visualTop());
+        drawPrompt(portal.x + portal.w / 2, top, "[E] 傳送", al_map_rgb(150, 220, 255));
+        return;                // 傳送門第二優先
+    }
+
+    // 採集物：正在採的時候頭上已經有進度條，就不再顯示提示
+    if (Gatherable* g = nearbyGatherable()) {
+        if (!g->isGathering())
+            drawPrompt(g->centerX(), g->visualTop(), "[E] 採集", al_map_rgb(170, 255, 150));
     }
 }
 
@@ -420,12 +462,10 @@ void PlayScene::onResume() {
 }
 
 void PlayScene::updateGathering(double dt) {
+    // 按住 E 才採。旁邊有 NPC 或站在傳送門上時，E 是對話 / 傳送，不採集（跟提示的優先順序一致）
     Gatherable* target = nullptr;
-    if (keys[ALLEGRO_KEY_E] && player.isAlive()) {
-        for (Gatherable& g : gatherables) {
-            if (g.inReach(player.hitbox())) { target = &g; break; }
-        }
-    }
+    if (keys[ALLEGRO_KEY_E] && player.isAlive() && !nearbyNpc() && !map.onPortal(player.hitbox()))
+        target = nearbyGatherable();
 
     for (Gatherable& g : gatherables) {
         g.update(dt);
@@ -513,6 +553,7 @@ void PlayScene::draw() {
     map.drawGround(camera.x, camera.y, screenW, screenH);
     drawWorld();
     drawNpcLabels();
+    drawInteractPrompts();
     drawHud();
     dialogue.draw(screenW, screenH);
 
@@ -573,12 +614,9 @@ void PlayScene::drawHud() {
     al_draw_text(font, white, 10, 40, 0, slots.c_str());
 
 
-    // 右下角顯示目前地圖；站在傳送門上時提示按 E
+    // 右下角顯示目前地圖（站在傳送門上的 [E] 傳送 提示改到 drawInteractPrompts，畫在門上）
     al_draw_text(font, al_map_rgb(255, 230, 120), screenW - 10, screenH - 20, ALLEGRO_ALIGN_RIGHT,
                  mapInfo(currentMap).name);
-    if (fade == Fade::None && map.onPortal(player.hitbox()))
-        al_draw_textf(font, al_map_rgb(150, 220, 255), screenW / 2, screenH / 2 - 40, ALLEGRO_ALIGN_CENTRE,
-                      "[E] Go to %s", mapInfo(mapInfo(currentMap).portalTo).name);
 
     // 右上角任務追蹤
     std::string tracker = quest.traceText();
@@ -593,7 +631,7 @@ void PlayScene::drawHud() {
     if (showCrafting) Crafting::drawPanel(font, player.getInventory(), craftIndex, 10, 60);
 
     al_draw_text(font, al_map_rgb(180, 180, 180), 10, screenH - 20, 0,
-                 "WASD: move  Q: attack  E: gather/portal  K: breakthrough  C: +100 (cheat)  ESC: quit");
+                 "WASD: move  Q: attack  E: talk/gather/portal  K: breakthrough  C: +100 (cheat)  ESC: quit");
     if (messageTimer > 0)
         al_draw_text(uiFont(), al_map_rgb(255, 230, 120), screenW / 2, screenH - 45, ALLEGRO_ALIGN_CENTRE, message.c_str());
 }
@@ -611,4 +649,4 @@ ALLEGRO_SAMPLE* PlayScene::createBeep() {
     // 最後一個參數 true = 由 Allegro 負責 free 這塊記憶體
     return al_create_sample(buf, samples, freq, ALLEGRO_AUDIO_DEPTH_INT16,
                             ALLEGRO_CHANNEL_CONF_1, true);
-}
+}

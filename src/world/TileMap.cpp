@@ -12,12 +12,13 @@ namespace {
     //   .  草地      =  泥土路     #  石板地    b  木橋
     //   R  岩壁(擋)  ~  水(擋)
     // 物件：字元寫在物件的「左上角」那格，物件會往右、往下佔好幾格
-    //   H 房子 4×4   T 樹 2×2    f 籬笆 2×1   B 石頭 1×1
+    //   H 房子 4×4   f 籬笆 2×1   B 石頭 1×1
     //   F 煉器台 2×2 U 丹爐 2×2  P 傳送門 2×2（可以踩上去）
     //   物件只有「下面幾排」會擋路（樹只擋樹幹那排），所以主角可以走到樹冠、屋頂後面
     // 出生點：TileMap 只記位置，由 PlayScene 決定要放什麼
     //   @ 開局/復活點  * 從傳送門過來的落腳點
-    //   S 史萊姆  W 妖狼  h 靈草  o 鐵礦  t 可砍的小樹
+    //   S 史萊姆  W 妖狼  h 靈草  o 鐵礦  r 火靈花  X 鐵甲熊  1 2 3 NPC
+    //   T / t 樹：兩個都一樣，都是可以砍的樹（Gatherable），圖 2×2 格，從這格往右下畫
 
     struct GroundInfo { char code; const char* file; bool solid; ALLEGRO_COLOR fallback; };
     const GroundInfo GROUNDS[] = {   // 順序要跟 enum class Ground 一樣
@@ -39,7 +40,6 @@ namespace {
     };
     const ObjectInfo OBJECTS[] = {   // 順序要跟 enum class ObjectType 一樣
         { 'H', "assets/images/mapObject/house_v2.png",   4, 4, 3, false },
-        { 'T', "assets/images/mapObject/tree.png",    2, 2, 1, false },
         { 'f', "assets/images/mapObject/fence.png",   2, 1, 1, false },
         { 'B', "assets/images/mapObject/boulder.png", 1, 1, 1, false },
         { 'F', "assets/images/mapObject/forge.png",   2, 2, 1, false },
@@ -47,7 +47,7 @@ namespace {
         { 'P', "assets/images/mapObject/portal.png",  2, 2, 0, true },
     };
 
-    const char SPAWN_CODES[] = "@*SWXhotr123";
+    const char SPAWN_CODES[] = "@*SWXhotTr123";   // 'T' 加進來：大樹也交給 PlayScene 生成可採集的樹
 
     // 邊緣圖的檔名順序：上 下 左 右 左上 右上 左下 右下
     const char* EDGE_NAMES[8] = { "n", "s", "w", "e", "nw", "ne", "sw", "se" };
@@ -192,6 +192,12 @@ bool TileMap::blocks(const Rect& r) const {
 bool TileMap::onPortal(const Rect& r) const {
     for (const Rect& p : portals)
         if (p.intersects(r)) return true;
+    return false;
+}
+
+bool TileMap::portalAt(const Rect& r, Rect& out) const {
+    for (const Rect& p : portals)
+        if (p.intersects(r)) { out = p; return true; }
     return false;
 }
 

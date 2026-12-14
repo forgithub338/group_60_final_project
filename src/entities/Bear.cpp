@@ -7,14 +7,14 @@
 #include <string>
 
 namespace {
-    constexpr float BODY_W = 60, BODY_H = 40;   // 碰撞框（只有身體下半部，熊的圖比這個大）
+    constexpr float BODY_W = 100, BODY_H = 64;  // 碰撞框（只有身體下半部，熊的圖比這個大）；圖放大兩倍後 60×40 -> 100×64
     constexpr int   MAX_HP = 300, ATK = 20, DEF = 8;
     constexpr float WALK_SPEED   = 70;          // 追人的速度（主角 160，所以跑得掉）
     constexpr float CHARGE_SPEED = 380;         // 衝撞速度
     constexpr float AGGRO_RANGE  = 260;         // 主角離多近會被吵醒
     constexpr float LEASH_RANGE  = 500;         // 離家多遠就放棄、走回家
-    constexpr float SWIPE_RANGE  = 70;          // 中心距離小於這個就拍
-    constexpr float CHARGE_MIN = 120, CHARGE_MAX = 320; // 這個距離之間才會衝撞
+    constexpr float SWIPE_RANGE  = 110;         // 中心距離小於這個就拍（熊變大，70 -> 110）
+    constexpr float CHARGE_MIN = 160, CHARGE_MAX = 360; // 這個距離之間才會衝撞（熊變大，120~320 -> 160~360）
 
     constexpr float WINDUP_TIME = 0.5f;         // 人立起來的預告時間（主角閃開的機會）
     constexpr float SWIPE_TIME  = 0.3f;
@@ -33,7 +33,7 @@ namespace {
         {"spirit_stone", 1, 2, 0.5f},
     };
 
-    constexpr float FRAME_SIZE = 100;
+    constexpr float FRAME_SIZE = 100 * SPRITE_SCALE;   // 圖檔 100×100，畫的時候放大
 }
 
 Bear::Bear(float x, float y) : Character(x, y, BODY_W, BODY_H, MAX_HP, ATK, DEF), homeX(x), homeY(y) {
@@ -188,8 +188,8 @@ float Bear::distanceTo(float tx, float ty) const {
 }
 
 Rect Bear::swipeBox() const {
-    float cx = centerX() + dirX * 40;
-    float cy = centerY() + dirY * 40;
+    float cx = centerX() + dirX * 64;
+    float cy = centerY() + dirY * 64;
     return { cx - SWIPE_RANGE / 2, cy - SWIPE_RANGE / 2, SWIPE_RANGE, SWIPE_RANGE };
 }
 
@@ -257,7 +257,8 @@ void Bear::draw(float camX, float camY) const {
         float dy = sy + h - FRAME_SIZE;
         // 被打到時染紅（al_draw_tinted_bitmap 會把每個像素乘上這個顏色）
         ALLEGRO_COLOR tint = hurtTimer > 0 ? al_map_rgb(255, 110, 110) : al_map_rgb(255, 255, 255);
-        al_draw_tinted_bitmap(img, tint, dx, dy, flip ? ALLEGRO_FLIP_HORIZONTAL : 0);
+        al_draw_tinted_scaled_bitmap(img, tint, 0, 0, al_get_bitmap_width(img), al_get_bitmap_height(img),
+                                     dx, dy, FRAME_SIZE, FRAME_SIZE, flip ? ALLEGRO_FLIP_HORIZONTAL : 0);
     } else {
         Character::draw(camX, camY);
     }
@@ -266,7 +267,7 @@ void Bear::draw(float camX, float camY) const {
     if (state == State::Tired) {
         for (int i = 0; i < 3; i++) {
             float ang = animTimer * 4 + i * 2.094f;   // 2.094 = 120 度
-            al_draw_filled_circle(cx + std::cos(ang) * 18, sy - 50 + std::sin(ang) * 6, 3,
+            al_draw_filled_circle(cx + std::cos(ang) * 36, sy - 100 + std::sin(ang) * 12, 5,
                                   al_map_rgb(255, 230, 80));
         }
     }
@@ -286,4 +287,4 @@ void Bear::drawBossBar(const ALLEGRO_FONT* font, int screenW) const {
     al_draw_filled_rectangle(bx - 2, by - 2, bx + barW + 2, by + barH + 2, al_map_rgb(20, 20, 20));
     al_draw_filled_rectangle(bx, by, bx + barW * ratio, by + barH, al_map_rgb(200, 50, 30));
     al_draw_rectangle(bx - 2, by - 2, bx + barW + 2, by + barH + 2, al_map_rgb(255, 200, 120), 2);
-}
+}

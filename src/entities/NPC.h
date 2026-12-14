@@ -9,6 +9,9 @@ public:
     NPC(NpcId id, float x, float y);
 
     void update(double dt) override {}
+    // 圖放大 SPRITE_SCALE 倍、底部對齊碰撞框（碰撞框只是腳底那一塊）
+    void draw(float camX, float camY) const override;
+    float visualTop() const override;
 
     bool inTalkRange(const Rect& who) const;
 
