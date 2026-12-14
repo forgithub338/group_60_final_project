@@ -68,6 +68,7 @@ private:
     ALLEGRO_SAMPLE* beep = nullptr; 
 
     Player player;
+    ALLEGRO_BITMAP* playerImg[8] = {};
     std::vector<Monster> monsters;
     std::vector<Bear> bears;
     ALLEGRO_BITMAP* bearImg[7] = {};

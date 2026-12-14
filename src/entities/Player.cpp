@@ -28,6 +28,11 @@ namespace {
     constexpr float DEATH_LOSS = 0.2f;
     constexpr float BASE_COOLDOWN = 0.4f;
     constexpr float FOUNDATION_PILL_RATE = 0.8f;
+
+    constexpr float SWING_TIME = 0.2f;
+    constexpr float WALK_FRAME = 0.15f;
+    constexpr float DRAW_OFFSET_X = 8;
+    constexpr float DRAW_OFFSET_Y = 16;
 }
 
 Player::Player(float x, float y) : Character(x, y, PLAYER_SIZE, PLAYER_SIZE, 100, 10, 2) {
@@ -40,10 +45,12 @@ void Player::setMoveDir(int dx, int dy) {
     moveX = dx;
     moveY = dy;
     if (dx != 0 || dy != 0) { faceX = dx, faceY = dy; }
+    if (dx != 0) facingLeft = dx < 0;
 }
 
 void Player::update(double dt) {
     tickTimers(dt);
+    animTimer += dt;
     if (swingTimer > 0) swingTimer -= dt;
     if (!alive) return;
 
@@ -60,7 +67,7 @@ void Player::update(double dt) {
 bool Player::tryAttack() {
     if (!alive || !attackReady()) return false;
     startAttackCooldown();
-    swingTimer = 0.1f;
+    swingTimer = SWING_TIME;
     return true;
 }
 
@@ -70,8 +77,40 @@ Rect Player::attackBox() const {
     return { cx - ATTACK_RANGE / 2, cy - ATTACK_RANGE / 2, ATTACK_RANGE, ATTACK_RANGE };
 }
 
+ALLEGRO_BITMAP* Player::currentFrame(bool& flip) const {
+    flip = false;
+    if (!frames) return nullptr;
+
+    // 1. 正在揮劍：前半段 attack_0、後半段 attack_1（攻擊圖只有朝右，朝左就翻）
+    if (swingTimer > 0) {
+        flip = facingLeft;
+        return swingTimer > SWING_TIME / 2 ? frames[6] : frames[7];
+    }
+
+    // 2. 決定方向：只按上下 -> 用 down / up 的圖；其他（左右、斜走）-> 用側面的圖
+    int base;
+    if (faceX == 0 && faceY > 0) base = 0;        // down
+    else if (faceX == 0 && faceY < 0) base = 2;   // up
+    else { base = 4; flip = facingLeft; }         // right（往左就翻轉）
+
+    // 3. 有在走 -> 兩張輪流；站著 -> 固定第一張
+    bool moving = (moveX != 0 || moveY != 0);
+    int step = moving ? (int)(animTimer / WALK_FRAME) % 2 : 0;
+    return frames[base + step];
+}
+
 void Player::draw(float camX, float camY) const {
-    Character::draw(camX, camY);
+    bool flip = false;
+    ALLEGRO_BITMAP* img = currentFrame(flip);
+    if (img) {
+        // 被打到時染紅（al_draw_tinted_bitmap 會把每個像素的顏色乘上 tint）
+        ALLEGRO_COLOR tint = hurtTimer > 0 ? al_map_rgb(255, 110, 110) : al_map_rgb(255, 255, 255);
+        al_draw_tinted_bitmap(img, tint, x - camX - DRAW_OFFSET_X, y - camY - DRAW_OFFSET_Y,
+                              flip ? ALLEGRO_FLIP_HORIZONTAL : 0);
+    } else {
+        Character::draw(camX, camY);   // 圖沒載到 -> 維持原本的色塊
+    }
+
     if (swingTimer > 0) {
         Rect a = attackBox();
         al_draw_rectangle(a.x - camX, a.y - camY, a.x + a.w - camX, a.y + a.h - camY, al_map_rgb(255, 255, 180), 2);

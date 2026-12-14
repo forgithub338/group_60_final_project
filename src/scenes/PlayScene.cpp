@@ -21,6 +21,11 @@ namespace {
     const MapInfo& mapInfo(MapId id) { return MAPS[static_cast<int>(id)]; }
     
     constexpr float FADE_TIME = 0.35f;
+
+    bool allLoaded(ALLEGRO_BITMAP* const* img, int n) {
+        for (int i = 0; i < n; i++) if (!img[i]) return false;
+        return true;
+    }
 }
 
 PlayScene::PlayScene(const ALLEGRO_FONT* font, int screenW, int screenH, RunStats& stats) 
@@ -28,6 +33,14 @@ PlayScene::PlayScene(const ALLEGRO_FONT* font, int screenW, int screenH, RunStat
         zhFont(al_load_ttf_font("assets/fonts/Cubic_11.ttf", 22, 0)), dialogue(uiFont()) {
     if (!zhFont) std::fprintf(stderr, "PlayScene: can't load assets/fonts/Cubic_11.ttf, Chinese text won't show\n");
     if (al_is_audio_installed()) beep = createBeep();
+
+    const char* playerFiles[8] = { "down_0", "down_1", "up_0", "up_1", "right_0", "right_1", "attack_0", "attack_1" };
+    for (int i = 0; i < 8; i++) {
+        playerImg[i] = al_load_bitmap(("assets/images/player/player_" + std::string(playerFiles[i]) + ".png").c_str());
+        if (!playerImg[i]) std::fprintf(stderr, "PlayScene: can't load player_%s.png\n", playerFiles[i]);
+    }
+    if (allLoaded(playerImg, 8)) player.setFrames(playerImg);
+    else std::fprintf(stderr, "PlayScene: some player images failed to load (check paths)\n");
     
     const char* bearFiles[7] = { "right_0", "right_1", "charge", "attack_0", "attack_1", "down_0", "up_0" };
     for (int i = 0; i < 7; i++) {
@@ -51,6 +64,7 @@ PlayScene::PlayScene(const ALLEGRO_FONT* font, int screenW, int screenH, RunStat
 
 PlayScene::~PlayScene() {
     if (beep) al_destroy_sample(beep);
+    for (ALLEGRO_BITMAP* b : playerImg) if (b) al_destroy_bitmap(b);
     for (ALLEGRO_BITMAP* b : bearImg) if (b) al_destroy_bitmap(b);
     for (ALLEGRO_BITMAP* b : gatherImg) if (b) al_destroy_bitmap(b);
     for (ALLEGRO_BITMAP* b : npcSprite) if (b) al_destroy_bitmap(b);

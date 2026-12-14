@@ -12,6 +12,8 @@ class Player : public Character {
 public:
     Player(float x, float y);
 
+    void setFrames(ALLEGRO_BITMAP* const* f) { frames = f; }
+
     void setMoveDir(int dx, int dy);
     void update(double dt) override;
     void draw(float camX, float camY) const override;
@@ -48,6 +50,8 @@ public:
     bool foundationPillActive() const { return foundationPillEaten; }
 
 protected:
+    ALLEGRO_BITMAP* currentFrame(bool& flip) const;
+
     int moveX = 0, moveY = 0;
     int faceX = 0, faceY = 0;
     float swingTimer = 0;
@@ -60,6 +64,11 @@ protected:
     std::string weaponId = "wooden_sword";
     ItemStack pillSlot = { "", 0 };
     bool foundationPillEaten = false;
+
+    bool facingLeft = true;
+    float animTimer = 0;
+
+    ALLEGRO_BITMAP* const* frames = nullptr;
 };
 
 #endif // PLAYER_H
