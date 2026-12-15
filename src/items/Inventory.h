@@ -1,6 +1,5 @@
 #ifndef INVENTORY_H
 #define INVENTORY_H
-#include <allegro5/allegro_font.h>
 #include <map>
 #include <string>
 #include <vector>
@@ -30,10 +29,10 @@ public:
     int size() const { return static_cast<int>(items.size()); }
     std::string idAt(int index) const;
 
-    void draw(const ALLEGRO_FONT* font, float x, float y, int selected = -1) const;
+    // 畫面改由 InventoryPanel（src/ui）負責，這裡只管資料
 
 private:
     std::map<std::string, int> items;
 };
 
-#endif
+#endif

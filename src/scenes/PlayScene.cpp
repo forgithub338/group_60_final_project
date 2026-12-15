@@ -30,7 +30,7 @@ namespace {
 
 PlayScene::PlayScene(const ALLEGRO_FONT* font, int screenW, int screenH, RunStats& stats) 
     : font(font), screenW(screenW), screenH(screenH), stats(stats), player(screenW / 2.0f - 16, screenH / 2.0f - 16), 
-        zhFont(al_load_ttf_font("assets/fonts/Cubic_11.ttf", 22, 0)), dialogue(uiFont()) {
+        zhFont(al_load_ttf_font("assets/fonts/Cubic_11.ttf", 22, 0)), dialogue(uiFont()), bag(screenW, screenH) {
     if (!zhFont) std::fprintf(stderr, "PlayScene: can't load assets/fonts/Cubic_11.ttf, Chinese text won't show\n");
     if (al_is_audio_installed()) beep = createBeep();
 
@@ -87,6 +87,12 @@ PlayScene::~PlayScene() {
 }
 
 void PlayScene::handleEvent(const ALLEGRO_EVENT& ev) {
+    // 背包開著：鍵盤、滑鼠都交給背包介面（對話框優先，所以要先確定沒在對話）
+    if (bag.isOpen() && !dialogue.isOpen()) {
+        handleBagEvent(ev);
+        return;
+    }
+
     switch (ev.type) {
         case ALLEGRO_EVENT_KEY_DOWN:
             keys[ev.keyboard.keycode] = true;
@@ -121,25 +127,21 @@ void PlayScene::handleEvent(const ALLEGRO_EVENT& ev) {
                 }
                 case ALLEGRO_KEY_C:
                     player.addCultivation(100); break;
-                case ALLEGRO_KEY_I:
-                    showInventory = !showInventory;
+                case ALLEGRO_KEY_I:   // 打開背包（關掉在 handleBagEvent 裡）
+                    bag.open();
                     showCrafting = false;
                     break;
-                            case ALLEGRO_KEY_R:                
+                case ALLEGRO_KEY_R:                
                     showCrafting = !showCrafting;
-                    showInventory = false;
                     break;
                 case ALLEGRO_KEY_UP:                   
                     if (showCrafting && craftIndex > 0) craftIndex--;
-                    if (showInventory && bagIndex > 0) bagIndex--;
                     break;
                 case ALLEGRO_KEY_DOWN:                
                     if (showCrafting && craftIndex + 1 < (int)Crafting::recipes().size()) craftIndex++;
-                    if (showInventory && bagIndex + 1 < player.getInventory().size()) bagIndex++;
                     break;
                 case ALLEGRO_KEY_ENTER:
                     if (showCrafting) craftSelected();
-                    if (showInventory) useBagItem();
                     break;
                 case ALLEGRO_KEY_X:          
                     eatPill();
@@ -153,6 +155,42 @@ void PlayScene::handleEvent(const ALLEGRO_EVENT& ev) {
             break;
         case ALLEGRO_EVENT_KEY_UP:
             keys[ev.keyboard.keycode] = false;
+            break;
+    }
+}
+
+void PlayScene::handleBagEvent(const ALLEGRO_EVENT& ev) {
+    // 按鍵狀態照樣記錄，不然在背包裡放開 W，關掉背包後主角會一直往上走
+    if (ev.type == ALLEGRO_EVENT_KEY_DOWN) keys[ev.keyboard.keycode] = true;
+    if (ev.type == ALLEGRO_EVENT_KEY_UP) keys[ev.keyboard.keycode] = false;
+
+    if (ev.type == ALLEGRO_EVENT_KEY_DOWN) {
+        if (ev.keyboard.keycode == ALLEGRO_KEY_X) {   // 背包開著也能直接吃丹藥
+            eatPill();
+            return;
+        }
+        if (ev.keyboard.keycode == ALLEGRO_KEY_R) {   // 直接切到合成
+            bag.close();
+            showCrafting = true;
+            return;
+        }
+    }
+
+    PanelAction action = bag.handleEvent(ev, player);
+    switch (action.type) {
+        case PanelActionType::Close:
+            bag.close();
+            break;
+        case PanelActionType::UseItem:
+            useBagItem(action.itemId);
+            break;
+        case PanelActionType::UnequipPill:
+            if (player.unequipPill()) {
+                AudioManager::play("ui_click");
+                setMessage("丹藥放回背包");
+            }
+            break;
+        case PanelActionType::None:
             break;
     }
 }
@@ -224,6 +262,9 @@ void PlayScene::update(double dt) {
         dialogue.update(dt);
         return;
     }
+
+    // 背包開著：世界也暫停（怪物不會趁你整理背包時打你）
+    if (bag.isOpen()) return;
 
     int dx = keys[ALLEGRO_KEY_D] - keys[ALLEGRO_KEY_A];
     int dy = keys[ALLEGRO_KEY_S] - keys[ALLEGRO_KEY_W];
@@ -513,21 +554,20 @@ void PlayScene::craftSelected() {
     setMessage("Crafted " + ItemDB::label(r.resultId) + " (in bag)");
 }
 
-void PlayScene::useBagItem() {
-    std::string id = player.getInventory().idAt(bagIndex);
-    if (id.empty()) return;
-
+void PlayScene::useBagItem(const std::string& id) {
     const ItemInfo* item = ItemDB::find(id);
-    if (item && item->type == ItemType::Weapon && player.equipWeapon(id)) {
-        setMessage("Equipped " + ItemDB::label(id));
-    } else if (item && item->type == ItemType::Pill && player.setPill(id)) {
-        setMessage("Pill slot: " + ItemDB::label(id) + "  [X] eat");
-    } else {
-        setMessage("Can't equip " + ItemDB::label(id));
-    }
+    if (!item) return;
+    std::string name = item->name;   // 中文名（訊息用 uiFont 畫，中文 OK）
 
-    int n = player.getInventory().size();
-    if (bagIndex >= n) bagIndex = n > 0 ? n-1 : 0;
+    if (item->type == ItemType::Weapon && player.equipWeapon(id)) {
+        AudioManager::play("ui_confirm");
+        setMessage("裝備了 " + name);
+    } else if (item->type == ItemType::Pill && player.setPill(id)) {
+        AudioManager::play("ui_confirm");
+        setMessage(name + " 放進丹藥欄，按 [X] 服用");
+    } else {
+        setMessage(name + " 不能裝備");
+    }
 }
 
 void PlayScene::eatPill() {
@@ -537,7 +577,7 @@ void PlayScene::eatPill() {
             setMessage("Ate " + ItemDB::label(id));
             AudioManager::play("pill_eat");
             break;
-        case PillResult::Empty:         setMessage("Pill slot is empty (I -> ENTER on a pill)"); break;
+        case PillResult::Empty:         setMessage("丹藥欄是空的（按 I 打開背包，點一下丹藥）"); break;
         case PillResult::WrongRealm:    setMessage("Foundation Pill needs Qi 3"); break;
         case PillResult::AlreadyActive: setMessage("Foundation Pill already active"); break;
     }
@@ -555,6 +595,7 @@ void PlayScene::draw() {
     drawNpcLabels();
     drawInteractPrompts();
     drawHud();
+    bag.draw(player, font, uiFont(), playerImg[0]);   // 背包蓋在 HUD 上面（沒打開時什麼都不畫）
     dialogue.draw(screenW, screenH);
 
     if (fade != Fade::None) {
@@ -620,18 +661,17 @@ void PlayScene::drawHud() {
 
     // 右上角任務追蹤
     std::string tracker = quest.traceText();
-    if (!tracker.empty() && !showInventory) {
+    if (!tracker.empty()) {
         al_draw_text(uiFont(), al_map_rgb(0, 0, 0), screenW - 12 + 2, 12 + 2, ALLEGRO_ALIGN_RIGHT, tracker.c_str());
         al_draw_text(uiFont(), al_map_rgb(255, 230, 120), screenW - 12, 12, ALLEGRO_ALIGN_RIGHT, tracker.c_str());
     }
 
     for (const Bear& b : bears) b.drawBossBar(uiFont(), screenW);
 
-    if (showInventory) player.getInventory().draw(font, screenW - 230, 10, bagIndex);
     if (showCrafting) Crafting::drawPanel(font, player.getInventory(), craftIndex, 10, 60);
 
     al_draw_text(font, al_map_rgb(180, 180, 180), 10, screenH - 20, 0,
-                 "WASD: move  Q: attack  E: talk/gather/portal  K: breakthrough  C: +100 (cheat)  ESC: quit");
+                 "WASD: move  Q: attack  E: talk/gather/portal  I: bag  R: craft  K: breakthrough  C: +100 (cheat)  ESC: quit");
     if (messageTimer > 0)
         al_draw_text(uiFont(), al_map_rgb(255, 230, 120), screenW / 2, screenH - 45, ALLEGRO_ALIGN_CENTRE, message.c_str());
 }

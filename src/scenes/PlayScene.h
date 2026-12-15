@@ -12,6 +12,7 @@
 #include "Quest.h"
 #include "NpcDialogue.h"
 #include "DialogueBox.h"
+#include "InventoryPanel.h"
 #include "RunStats.h"
 #include <allegro5/allegro.h>
 #include <allegro5/allegro_audio.h>
@@ -40,7 +41,8 @@ private:
     void updateGathering(double dt);
 
     void craftSelected();
-    void useBagItem();
+    void useBagItem(const std::string& id);
+    void handleBagEvent(const ALLEGRO_EVENT& ev);   // 背包開著時的輸入
     void eatPill();
 
     // map
@@ -107,9 +109,8 @@ private:
     double messageTimer = 0;
 
     bool keys[ALLEGRO_KEY_MAX] = {};
-    bool showInventory = false;
+    InventoryPanel bag;   // 按 I 打開的背包介面
     bool showCrafting = false;
     int craftIndex = 0;
-    int bagIndex = 0;
 };
 #endif

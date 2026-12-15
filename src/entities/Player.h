@@ -47,6 +47,7 @@ public:
 
     // 丹藥欄
     bool setPill(const std::string& itemId);
+    bool unequipPill();   // 丹藥欄的丹藥全部放回背包，欄位清空
     const ItemStack& getPillSlot() const { return pillSlot; }
     PillResult eatPill();
     bool foundationPillActive() const { return foundationPillEaten; }

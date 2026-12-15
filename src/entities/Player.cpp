@@ -197,6 +197,13 @@ bool Player::setPill(const std::string& itemId) {
     return true;
 }
 
+bool Player::unequipPill() {
+    if (pillSlot.count <= 0) return false;
+    inventory.add(pillSlot);
+    pillSlot = { "", 0 };
+    return true;
+}
+
 PillResult Player::eatPill() {
     if (pillSlot.count <= 0) return PillResult::Empty;
 
