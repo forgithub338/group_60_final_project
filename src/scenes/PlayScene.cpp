@@ -636,24 +636,8 @@ void PlayScene::drawWorld() {
 }
 
 void PlayScene::drawHud() {
-    ALLEGRO_COLOR white = al_map_rgb(255, 255, 255);
-    // al_draw_textf 跟 printf 一樣可以帶格式
-    al_draw_textf(font, white, 10, 10, 0, "HP %d/%d  ATK %d  DEF %d",
-                  player.getHp(), player.getMaxHp(), player.attackPower(), player.getDef());
-    if (player.reachedFoundation()) {
-        al_draw_textf(font, al_map_rgb(255, 215, 0), 10, 25, 0, "Realm: %s  -- YOU WIN!", player.realmLabel());
-    } else {
-        al_draw_textf(font, white, 10, 25, 0, "Realm: %s  Cultivation %d/%d%s", player.realmLabel(),
-                      player.getCultivation(), player.cultivationNeeded(),
-                      player.canBreakthrough() ? "  [K] breakthrough!" : "");
-    }
-
-    const ItemStack& pill = player.getPillSlot();
-    std::string slots = "Weapon: " + ItemDB::label(player.getWeapon()) + "   Pill [X]: " +
-                        (pill.count > 0 ? ItemDB::label(pill.itemId) + " x" + std::to_string(pill.count) : "(empty)");
-    if (player.foundationPillActive()) slots += "   *Foundation Pill active*";
-    al_draw_text(font, white, 10, 40, 0, slots.c_str());
-
+    // 左上角：境界、生命條、修為條、武器 / 丹藥格、攻擊 / 防禦（畫法都在 src/ui/Hud.cpp）
+    hud.draw(player, font, uiFont());
 
     // 右下角顯示目前地圖（站在傳送門上的 [E] 傳送 提示改到 drawInteractPrompts，畫在門上）
     al_draw_text(font, al_map_rgb(255, 230, 120), screenW - 10, screenH - 20, ALLEGRO_ALIGN_RIGHT,
@@ -668,7 +652,7 @@ void PlayScene::drawHud() {
 
     for (const Bear& b : bears) b.drawBossBar(uiFont(), screenW);
 
-    if (showCrafting) Crafting::drawPanel(font, player.getInventory(), craftIndex, 10, 60);
+    if (showCrafting) Crafting::drawPanel(font, player.getInventory(), craftIndex, 12, Hud::bottom() + 8);   // 排在 HUD 下面
 
     al_draw_text(font, al_map_rgb(180, 180, 180), 10, screenH - 20, 0,
                  "WASD: move  Q: attack  E: talk/gather/portal  I: bag  R: craft  K: breakthrough  C: +100 (cheat)  ESC: quit");

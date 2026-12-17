@@ -13,6 +13,7 @@
 #include "NpcDialogue.h"
 #include "DialogueBox.h"
 #include "InventoryPanel.h"
+#include "Hud.h"
 #include "RunStats.h"
 #include <allegro5/allegro.h>
 #include <allegro5/allegro_audio.h>
@@ -110,6 +111,7 @@ private:
 
     bool keys[ALLEGRO_KEY_MAX] = {};
     InventoryPanel bag;   // 按 I 打開的背包介面
+    Hud hud;              // 左上角的生命 / 修為 / 裝備欄
     bool showCrafting = false;
     int craftIndex = 0;
 };
