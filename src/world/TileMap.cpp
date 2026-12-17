@@ -201,6 +201,24 @@ bool TileMap::portalAt(const Rect& r, Rect& out) const {
     return false;
 }
 
+bool TileMap::stationNear(const Rect& r, float reach, MapObject& out, Rect& area) const {
+    for (const MapObject& obj : objects) {
+        if (obj.type != ObjectType::Forge && obj.type != ObjectType::Furnace) continue;
+        const ObjectInfo& info = OBJECTS[(int)obj.type];
+        // 台子整張圖的範圍（2×2 格）
+        Rect box = { (float)obj.tx * TILE, (float)obj.ty * TILE,
+                     (float)info.wTiles * TILE, (float)info.hTiles * TILE };
+        // 往四周各放大 reach：這一圈就是「合成區域」，主角碰到就算站在旁邊
+        Rect zone = { box.x - reach, box.y - reach, box.w + reach * 2, box.h + reach * 2 };
+        if (zone.intersects(r)) {
+            out = obj;
+            area = box;
+            return true;
+        }
+    }
+    return false;
+}
+
 bool TileMap::findSpawn(char code, float& outX, float& outY) const {
     for (const Spawn& s : spawns) {
         if (s.code == code) { outX = s.x; outY = s.y; return true; }

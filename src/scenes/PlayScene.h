@@ -13,6 +13,7 @@
 #include "NpcDialogue.h"
 #include "DialogueBox.h"
 #include "InventoryPanel.h"
+#include "CraftingPanel.h"
 #include "Hud.h"
 #include "RunStats.h"
 #include <allegro5/allegro.h>
@@ -41,7 +42,12 @@ private:
     void playerAttack();
     void updateGathering(double dt);
 
-    void craftSelected();
+    // 合成：站在鍛造台 / 煉丹爐旁邊按 E（或 R）打開合成介面
+    // station / area 是「輸出用」的指標：不需要知道是哪個台子時可以不給（預設 nullptr）
+    bool nearbyStation(Station* station = nullptr, Rect* area = nullptr);
+    void tryOpenCrafting();
+    void handleCraftEvent(const ALLEGRO_EVENT& ev);   // 合成介面開著時的輸入
+    void craftRecipe(int index);
     void useBagItem(const std::string& id);
     void handleBagEvent(const ALLEGRO_EVENT& ev);   // 背包開著時的輸入
     void eatPill();
@@ -112,7 +118,6 @@ private:
     bool keys[ALLEGRO_KEY_MAX] = {};
     InventoryPanel bag;   // 按 I 打開的背包介面
     Hud hud;              // 左上角的生命 / 修為 / 裝備欄
-    bool showCrafting = false;
-    int craftIndex = 0;
+    CraftingPanel crafting;   // 站在鍛造台 / 煉丹爐旁按 E 打開的合成介面
 };
-#endif
+#endif

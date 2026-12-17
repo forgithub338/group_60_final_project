@@ -39,6 +39,9 @@ public:
     bool onPortal(const Rect& r) const;
     // 站在傳送門上就把那個傳送門的範圍放進 out（用來把 [E] 傳送 提示畫在門上）
     bool portalAt(const Rect& r, Rect& out) const;
+    // 合成區域：r 離鍛造台 / 煉丹爐 reach 像素以內就回傳 true，
+    // out = 是哪一個台子，area = 那個台子在世界上的範圍（用來把 [E] 提示畫在它頭上）
+    bool stationNear(const Rect& r, float reach, MapObject& out, Rect& area) const;
     bool findSpawn(char code, float& outX, float& outY) const;
 
     const std::vector<Spawn> getSpawns() const { return spawns; }
@@ -66,4 +69,4 @@ private:
 
 };
 
-#endif
+#endif

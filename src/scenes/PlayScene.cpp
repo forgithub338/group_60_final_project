@@ -21,6 +21,7 @@ namespace {
     const MapInfo& mapInfo(MapId id) { return MAPS[static_cast<int>(id)]; }
     
     constexpr float FADE_TIME = 0.35f;
+    constexpr float STATION_REACH = 16;   // 離鍛造台 / 煉丹爐幾像素以內算「在合成區域裡」
 
     bool allLoaded(ALLEGRO_BITMAP* const* img, int n) {
         for (int i = 0; i < n; i++) if (!img[i]) return false;
@@ -30,7 +31,7 @@ namespace {
 
 PlayScene::PlayScene(const ALLEGRO_FONT* font, int screenW, int screenH, RunStats& stats) 
     : font(font), screenW(screenW), screenH(screenH), stats(stats), player(screenW / 2.0f - 16, screenH / 2.0f - 16), 
-        zhFont(al_load_ttf_font("assets/fonts/Cubic_11.ttf", 22, 0)), dialogue(uiFont()), bag(screenW, screenH) {
+        zhFont(al_load_ttf_font("assets/fonts/Cubic_11.ttf", 22, 0)), dialogue(uiFont()), bag(screenW, screenH), crafting(screenW, screenH) {
     if (!zhFont) std::fprintf(stderr, "PlayScene: can't load assets/fonts/Cubic_11.ttf, Chinese text won't show\n");
     if (al_is_audio_installed()) beep = createBeep();
 
@@ -92,6 +93,11 @@ void PlayScene::handleEvent(const ALLEGRO_EVENT& ev) {
         handleBagEvent(ev);
         return;
     }
+    // 合成介面開著：輸入都交給合成介面
+    if (crafting.isOpen() && !dialogue.isOpen()) {
+        handleCraftEvent(ev);
+        return;
+    }
 
     switch (ev.type) {
         case ALLEGRO_EVENT_KEY_DOWN:
@@ -129,19 +135,6 @@ void PlayScene::handleEvent(const ALLEGRO_EVENT& ev) {
                     player.addCultivation(100); break;
                 case ALLEGRO_KEY_I:   // 打開背包（關掉在 handleBagEvent 裡）
                     bag.open();
-                    showCrafting = false;
-                    break;
-                case ALLEGRO_KEY_R:                
-                    showCrafting = !showCrafting;
-                    break;
-                case ALLEGRO_KEY_UP:                   
-                    if (showCrafting && craftIndex > 0) craftIndex--;
-                    break;
-                case ALLEGRO_KEY_DOWN:                
-                    if (showCrafting && craftIndex + 1 < (int)Crafting::recipes().size()) craftIndex++;
-                    break;
-                case ALLEGRO_KEY_ENTER:
-                    if (showCrafting) craftSelected();
                     break;
                 case ALLEGRO_KEY_X:          
                     eatPill();
@@ -150,6 +143,7 @@ void PlayScene::handleEvent(const ALLEGRO_EVENT& ev) {
                    if (fade != Fade::None) break;
                    if (NPC* npc = nearbyNpc()) talkTo(*npc);
                    else if (map.onPortal(player.hitbox())) startPortal();
+                   else if (nearbyStation()) tryOpenCrafting();
                    break;
             }
             break;
@@ -167,11 +161,6 @@ void PlayScene::handleBagEvent(const ALLEGRO_EVENT& ev) {
     if (ev.type == ALLEGRO_EVENT_KEY_DOWN) {
         if (ev.keyboard.keycode == ALLEGRO_KEY_X) {   // 背包開著也能直接吃丹藥
             eatPill();
-            return;
-        }
-        if (ev.keyboard.keycode == ALLEGRO_KEY_R) {   // 直接切到合成
-            bag.close();
-            showCrafting = true;
             return;
         }
     }
@@ -265,6 +254,12 @@ void PlayScene::update(double dt) {
 
     // 背包開著：世界也暫停（怪物不會趁你整理背包時打你）
     if (bag.isOpen()) return;
+
+    // 合成介面開著：世界也暫停，只更新介面自己的小動畫（成品格閃光）
+    if (crafting.isOpen()) {
+        crafting.update(dt);
+        return;
+    }
 
     int dx = keys[ALLEGRO_KEY_D] - keys[ALLEGRO_KEY_A];
     int dy = keys[ALLEGRO_KEY_S] - keys[ALLEGRO_KEY_W];
@@ -458,6 +453,16 @@ void PlayScene::drawInteractPrompts() {
         return;                // 傳送門第二優先
     }
 
+    // 鍛造台 / 煉丹爐：第三優先（比採集物優先，跟按 E 實際做的事一樣）
+    Station station;
+    Rect area;
+    if (nearbyStation(&station, &area)) {
+        float top = std::min(area.y, player.visualTop());
+        const char* text = (station == Station::Forge) ? "[E] 鍛造" : "[E] 煉丹";
+        drawPrompt(area.x + area.w / 2, top, text, al_map_rgb(255, 190, 120));
+        return;
+    }
+
     // 採集物：正在採的時候頭上已經有進度條，就不再顯示提示
     if (Gatherable* g = nearbyGatherable()) {
         if (!g->isGathering())
@@ -505,7 +510,7 @@ void PlayScene::onResume() {
 void PlayScene::updateGathering(double dt) {
     // 按住 E 才採。旁邊有 NPC 或站在傳送門上時，E 是對話 / 傳送，不採集（跟提示的優先順序一致）
     Gatherable* target = nullptr;
-    if (keys[ALLEGRO_KEY_E] && player.isAlive() && !nearbyNpc() && !map.onPortal(player.hitbox()))
+    if (keys[ALLEGRO_KEY_E] && player.isAlive() && !nearbyNpc() && !map.onPortal(player.hitbox()) && !nearbyStation())
         target = nearbyGatherable();
 
     for (Gatherable& g : gatherables) {
@@ -544,14 +549,58 @@ void PlayScene::updateGathering(double dt) {
     }
  }
 
-void PlayScene::craftSelected() {
-    const Recipe& r = Crafting::recipes()[craftIndex];
+// 主角是不是站在鍛造台 / 煉丹爐旁邊（合成區域裡）。
+// 有給指標的話，順便把「哪一種台子」和「台子的範圍」寫進去
+bool PlayScene::nearbyStation(Station* station, Rect* area) {
+    MapObject obj;
+    Rect box;
+    if (!map.stationNear(player.hitbox(), STATION_REACH, obj, box)) return false;
+    if (station) *station = (obj.type == ObjectType::Forge) ? Station::Forge : Station::Furnace;
+    if (area) *area = box;
+    return true;
+}
+
+void PlayScene::tryOpenCrafting() {
+    Station station;
+    if (!nearbyStation(&station)) {
+        setMessage("要站在鍛造台或煉丹爐旁邊才能合成");
+        return;
+    }
+    crafting.open(station);
+    AudioManager::play("ui_click");
+    for (bool& k : keys) k = false;   // 跟對話一樣：打開時把按鍵清掉，關掉後主角才不會自己走
+}
+
+void PlayScene::handleCraftEvent(const ALLEGRO_EVENT& ev) {
+    // 按鍵狀態照樣記錄（跟背包一樣的理由）
+    if (ev.type == ALLEGRO_EVENT_KEY_DOWN) keys[ev.keyboard.keycode] = true;
+    if (ev.type == ALLEGRO_EVENT_KEY_UP) keys[ev.keyboard.keycode] = false;
+
+    CraftAction action = crafting.handleEvent(ev, player.getInventory());
+    switch (action.type) {
+        case CraftActionType::Close:
+            crafting.close();
+            break;
+        case CraftActionType::Craft:
+            craftRecipe(action.recipeIndex);
+            break;
+        case CraftActionType::None:
+            break;
+    }
+}
+
+void PlayScene::craftRecipe(int index) {
+    const Recipe& r = Crafting::recipes()[index];
+    const ItemInfo* item = ItemDB::find(r.resultId);
+    std::string name = item ? item->name : r.resultId;
+
     if (!Crafting::craft(player.getInventory(), r)) {
-        setMessage("Not enough materials");
+        setMessage("材料不足，做不出 " + name);
         return;
     }
     AudioManager::play("craft_done");
-    setMessage("Crafted " + ItemDB::label(r.resultId) + " (in bag)");
+    crafting.flashResult();   // 成品格閃一下
+    setMessage("合成了 " + name + "（已放進背包）");
 }
 
 void PlayScene::useBagItem(const std::string& id) {
@@ -596,6 +645,10 @@ void PlayScene::draw() {
     drawInteractPrompts();
     drawHud();
     bag.draw(player, font, uiFont(), playerImg[0]);   // 背包蓋在 HUD 上面（沒打開時什麼都不畫）
+    crafting.draw(player.getInventory(), font, uiFont());   // 合成介面也一樣（沒打開時什麼都不畫）
+    // 合成介面開著時，訊息（合成了什麼 / 材料不足）再畫一次在最上層，不然會被變暗的背景蓋住
+    if (crafting.isOpen() && messageTimer > 0)
+        al_draw_text(uiFont(), al_map_rgb(255, 230, 120), screenW / 2, screenH - 45, ALLEGRO_ALIGN_CENTRE, message.c_str());
     dialogue.draw(screenW, screenH);
 
     if (fade != Fade::None) {
@@ -652,10 +705,8 @@ void PlayScene::drawHud() {
 
     for (const Bear& b : bears) b.drawBossBar(uiFont(), screenW);
 
-    if (showCrafting) Crafting::drawPanel(font, player.getInventory(), craftIndex, 12, Hud::bottom() + 8);   // 排在 HUD 下面
-
     al_draw_text(font, al_map_rgb(180, 180, 180), 10, screenH - 20, 0,
-                 "WASD: move  Q: attack  E: talk/gather/portal  I: bag  R: craft  K: breakthrough  C: +100 (cheat)  ESC: quit");
+                 "WASD: move  Q: attack  E: talk/gather/portal/craft  I: bag  K: breakthrough  C: +100 (cheat)  ESC: quit");
     if (messageTimer > 0)
         al_draw_text(uiFont(), al_map_rgb(255, 230, 120), screenW / 2, screenH - 45, ALLEGRO_ALIGN_CENTRE, message.c_str());
 }
@@ -673,4 +724,4 @@ ALLEGRO_SAMPLE* PlayScene::createBeep() {
     // 最後一個參數 true = 由 Allegro 負責 free 這塊記憶體
     return al_create_sample(buf, samples, freq, ALLEGRO_AUDIO_DEPTH_INT16,
                             ALLEGRO_CHANNEL_CONF_1, true);
-}
+}
