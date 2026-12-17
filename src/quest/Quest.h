@@ -8,7 +8,7 @@ public:
 
     static constexpr int TARGET = 3;
     static constexpr int REWARD_PILLS = 3;
-    static constexpr int REWARD_CULTIVATION = 3;
+    static constexpr int REWARD_CULTIVATION = 30;
 
     void accept();
     void onSlimeKilled();
