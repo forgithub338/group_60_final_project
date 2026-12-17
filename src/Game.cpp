@@ -1,5 +1,6 @@
 #include "Game.h"
 #include "Text.h"
+#include "UiText.h"
 #include "AudioManager.h"
 #include "MenuScene.h"
 #include "AboutScene.h"
@@ -119,6 +120,7 @@ void Game::run() {
 Game::~Game() {
     // 先刪場景（它可能還握著圖片、音效），再關掉 Allegro 的東西
     scene.reset();
+    destroyZhFonts();   // UiText 載入的中文字型（選單、按鈕、About 用的）
     if (font) al_destroy_font(font);
     if (timer) al_destroy_timer(timer);
     if (queue) al_destroy_event_queue(queue);

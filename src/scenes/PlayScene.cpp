@@ -1,5 +1,6 @@
 #include "PlayScene.h"
 #include "Text.h"
+#include "UiText.h"
 #include "ItemDB.h"
 #include "AudioManager.h"
 #include <allegro5/allegro_primitives.h>
@@ -121,7 +122,7 @@ void PlayScene::handleEvent(const ALLEGRO_EVENT& ev) {
                     BreakthroughResult result = player.tryBreakthrough();
                     if (result == BreakthroughResult::Success) {
                         AudioManager::play("breakthrough_success");
-                        setMessage(textf(TXT_FMT_BREAK_OK, player.realmLabel()));
+                        setMessage(textf(TXT_FMT_BREAK_OK, player.realmName()));
                         if (player.reachedFoundation()) victoryTimer = 0.3;
                     } else if (result == BreakthroughResult::Failed) {
                         stats.failedBreakthroughs++;
@@ -201,7 +202,7 @@ void PlayScene::playerAttack() {
             std::string text = textf(TXT_FMT_KILLED, m.getName(), m.getCultivationReward());
             for (const ItemStack& item : m.rollDrops()) {
                 player.getInventory().add(item);
-                text += textf(TXT_FMT_DROP, item.itemId.c_str(), item.count);
+                text += textf(TXT_FMT_MONSTER_DROP, ItemDB::name(item.itemId).c_str(), item.count);
             }
             AudioManager::play("monster_die");
             setMessage(text);
@@ -218,7 +219,7 @@ void PlayScene::playerAttack() {
             std::string text = textf(TXT_FMT_KILLED, b.getName(), b.getCultivationReward());
             for (const ItemStack& item : b.rollDrops()) {
                 player.getInventory().add(item);
-                text += textf(TXT_FMT_DROP, ItemDB::label(item.itemId).c_str(), item.count);
+                text += textf(TXT_FMT_MONSTER_DROP, ItemDB::name(item.itemId).c_str(), item.count);
             }
             AudioManager::play("monster_die", 1.0f, 0.6f);
             setMessage(text);
@@ -540,7 +541,7 @@ void PlayScene::updateGathering(double dt) {
         std::string text = textf(TXT_FMT_GATHERED, target->getName());
         for (const ItemStack& item : target->rollDrops()) {
             player.getInventory().add(item);
-            text += textf(TXT_FMT_DROP, item.itemId.c_str(), item.count);
+            text += textf(TXT_FMT_GATHERABLE_DROP, item.count);
         }
         AudioManager::play("pickup");
         setMessage(text);
@@ -621,7 +622,7 @@ void PlayScene::eatPill() {
     std::string id = player.getPillSlot().itemId;
     switch (player.eatPill()) {
         case PillResult::Eaten:         
-            setMessage(textf(TXT_FMT_ATE, ItemDB::label(id).c_str()));
+            setMessage(textf(TXT_FMT_ATE, ItemDB::name(id).c_str()));
             AudioManager::play("pill_eat");
             break;
         case PillResult::Empty:         setMessage(TXT_MSG_PILL_EMPTY); break;
@@ -691,7 +692,11 @@ void PlayScene::drawHud() {
     hud.draw(player, font, uiFont());
 
     // 右下角顯示目前地圖（站在傳送門上的 [E] 傳送 提示改到 drawInteractPrompts，畫在門上）
-    al_draw_text(font, al_map_rgb(255, 230, 120), screenW - 10, screenH - 20, ALLEGRO_ALIGN_RIGHT,
+    // 最下面這一行（地圖名、操作說明）用 11px 中文字型，沒有的話退回內建字型
+    const ALLEGRO_FONT* small = zhFontFor(1);
+    if (!small) small = font;
+    float bottomY = screenH - al_get_font_line_height(small) - 10;
+    al_draw_text(small, al_map_rgb(255, 230, 120), screenW - 10, bottomY, ALLEGRO_ALIGN_RIGHT,
                  mapInfo(currentMap).name);
 
     // 右上角任務追蹤
@@ -703,7 +708,7 @@ void PlayScene::drawHud() {
 
     for (const Bear& b : bears) b.drawBossBar(uiFont(), screenW);
 
-    al_draw_text(font, al_map_rgb(180, 180, 180), 10, screenH - 20, 0,
+    al_draw_text(small, al_map_rgb(180, 180, 180), 10, bottomY, 0,
                  TXT_HUD_CONTROLS);
     if (messageTimer > 0)
         al_draw_text(uiFont(), al_map_rgb(255, 230, 120), screenW / 2, screenH - 45, ALLEGRO_ALIGN_CENTRE, message.c_str());

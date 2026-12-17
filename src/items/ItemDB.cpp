@@ -39,6 +39,12 @@ const ItemInfo* ItemDB::find(const std::string& id) {
     return nullptr;
 }
 
+std::string ItemDB::name(const std::string& id) {
+    const ItemInfo* item = find(id);
+    if (item) return item->name;
+    return id;
+}
+
 std::string ItemDB::label(const std::string& id) {
     const ItemInfo* item = find(id);
     if (item) return item->label;

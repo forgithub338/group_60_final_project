@@ -81,8 +81,7 @@ void MenuScene::draw() {
     else al_clear_to_color(al_map_rgb(40, 60, 80));
 
     float floatY = 6 * std::sin(time * 2.0);
-    drawTextScaled(font, al_map_rgb(255, 235, 170), 320, 120 + floatY, 6, ALLEGRO_ALIGN_CENTRE, TXT_MENU_TITLE_1);
-    drawTextScaled(font, al_map_rgb(255, 235, 170), 320, 175 + floatY, 6, ALLEGRO_ALIGN_CENTRE, TXT_MENU_TITLE_2);
+    drawTextScaled(font, al_map_rgb(255, 235, 170), 320, 150 + floatY, 6, ALLEGRO_ALIGN_CENTRE, TXT_MENU_TITLE);
     drawTextScaled(font, al_map_rgb(230, 240, 250), 320, 240, 2, ALLEGRO_ALIGN_CENTRE,
                    TXT_MENU_SUBTITLE);
 

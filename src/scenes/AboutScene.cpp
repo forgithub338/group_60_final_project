@@ -6,7 +6,7 @@
 #include <string>
 
 AboutScene::AboutScene(const ALLEGRO_FONT* font)
-    : font(font), backButton(TXT_BTN_BACK, 640, 640) {
+    : font(font), backButton(TXT_BTN_BACK, 640, 650) {
     background     = al_load_bitmap("assets/images/background/bg_menu.png");
     buttonImg      = al_load_bitmap("assets/images/uiComponent/button.png");
     buttonHoverImg = al_load_bitmap("assets/images/uiComponent/button_hover.png");
@@ -36,7 +36,7 @@ void AboutScene::draw() {
     if (background) al_draw_bitmap(background, 0, 0, 0);
     else al_clear_to_color(al_map_rgb(40, 60, 80));
 
-    al_draw_filled_rounded_rectangle(140, 40, 1140, 570, 16, 16, al_map_rgba(0, 0, 0, 170));
+    al_draw_filled_rounded_rectangle(140, 40, 1140, 590, 16, 16, al_map_rgba(0, 0, 0, 170));
 
     ALLEGRO_COLOR gold  = al_map_rgb(255, 215, 90);
     ALLEGRO_COLOR white = al_map_rgb(235, 235, 235);

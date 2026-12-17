@@ -25,6 +25,8 @@ class ItemDB {
 public:
     static const ItemInfo* find(const std::string& id);
 
+    static std::string name(const std::string& id);
+
     static std::string label(const std::string& id);
 };
 
