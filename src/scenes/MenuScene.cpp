@@ -1,4 +1,5 @@
 #include "MenuScene.h"
+#include "Text.h"
 #include "UiText.h"
 #include "AudioManager.h"
 #include <allegro5/allegro_image.h>
@@ -14,9 +15,9 @@ MenuScene::MenuScene(const ALLEGRO_FONT* font) : font(font) {
     if (!background || !buttonImg || !buttonHoverImg)
         std::fprintf(stderr, "MenuScene: some images failed to load (check paths)\n");
 
-    buttons.emplace_back("START", 320, 340);
-    buttons.emplace_back("ABOUT", 320, 450);
-    buttons.emplace_back("EXIT",  320, 560);
+    buttons.emplace_back(TXT_BTN_START, 320, 340);
+    buttons.emplace_back(TXT_BTN_ABOUT, 320, 450);
+    buttons.emplace_back(TXT_BTN_EXIT,  320, 560);
 }
 
 MenuScene::~MenuScene() {
@@ -80,15 +81,15 @@ void MenuScene::draw() {
     else al_clear_to_color(al_map_rgb(40, 60, 80));
 
     float floatY = 6 * std::sin(time * 2.0);
-    drawTextScaled(font, al_map_rgb(255, 235, 170), 320, 120 + floatY, 6, ALLEGRO_ALIGN_CENTRE, "WENDAO");
-    drawTextScaled(font, al_map_rgb(255, 235, 170), 320, 175 + floatY, 6, ALLEGRO_ALIGN_CENTRE, "ZHUJI");
+    drawTextScaled(font, al_map_rgb(255, 235, 170), 320, 120 + floatY, 6, ALLEGRO_ALIGN_CENTRE, TXT_MENU_TITLE_1);
+    drawTextScaled(font, al_map_rgb(255, 235, 170), 320, 175 + floatY, 6, ALLEGRO_ALIGN_CENTRE, TXT_MENU_TITLE_2);
     drawTextScaled(font, al_map_rgb(230, 240, 250), 320, 240, 2, ALLEGRO_ALIGN_CENTRE,
-                   "- The Path to Foundation -");
+                   TXT_MENU_SUBTITLE);
 
     for (int i=0;i<static_cast<int>(buttons.size());i++) {
         buttons[i].draw(font, buttonImg, buttonHoverImg, i == selected);
     }
 
         drawTextScaled(font, al_map_rgb(220, 225, 235), 320, 680, 1.5f, ALLEGRO_ALIGN_CENTRE,
-                   "Arrows / mouse: choose    Enter / click: OK");
+                   TXT_MENU_HINT);
 }

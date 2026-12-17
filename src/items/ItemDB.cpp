@@ -1,33 +1,34 @@
 #include "ItemDB.h"
+#include "Text.h"
 
 namespace {
      // 欄位順序：id, 中文名, 英文名, 種類, 加攻, 冷卻倍率, 回血, 加修為
     const ItemInfo ITEMS[] = {
         // ---- 素材 ----
-        { "wood",         "木材",   "Wood",         ItemType::Material, 0, 1.0f, 0, 0 },
-        { "spirit_herb",  "靈草",   "Spirit Herb",  ItemType::Material, 0, 1.0f, 0, 0 },
-        { "iron_ore",     "靈石礦", "Iron Ore",     ItemType::Material, 0, 1.0f, 0, 0 },
-        { "spirit_stone", "靈石",   "Spirit Stone", ItemType::Material, 0, 1.0f, 0, 0 },
-        { "slime_gel",    "靈液",   "Slime Gel",    ItemType::Material, 0, 1.0f, 0, 0 },
-        { "wolf_fang",    "狼牙",   "Wolf Fang",    ItemType::Material, 0, 1.0f, 0, 0 },
-        { "wolf_pelt",    "狼皮",   "Wolf Pelt",    ItemType::Material, 0, 1.0f, 0, 0 },
-        { "bear_paw",     "熊掌",   "Bear Paw",     ItemType::Material, 0, 1.0f, 0, 0 },
-        { "fire_flower",  "赤炎花", "Fire Flower",  ItemType::Material, 0, 1.0f, 0, 0 },
+        { "wood",         TXT_ITEM_WOOD,   TXT_ITEM_WOOD_EN,         ItemType::Material, 0, 1.0f, 0, 0 },
+        { "spirit_herb",  TXT_ITEM_SPIRIT_HERB,   TXT_ITEM_SPIRIT_HERB_EN,  ItemType::Material, 0, 1.0f, 0, 0 },
+        { "iron_ore",     TXT_ITEM_IRON_ORE, TXT_ITEM_IRON_ORE_EN,     ItemType::Material, 0, 1.0f, 0, 0 },
+        { "spirit_stone", TXT_ITEM_SPIRIT_STONE,   TXT_ITEM_SPIRIT_STONE_EN, ItemType::Material, 0, 1.0f, 0, 0 },
+        { "slime_gel",    TXT_ITEM_SLIME_GEL,   TXT_ITEM_SLIME_GEL_EN,    ItemType::Material, 0, 1.0f, 0, 0 },
+        { "wolf_fang",    TXT_ITEM_WOLF_FANG,   TXT_ITEM_WOLF_FANG_EN,    ItemType::Material, 0, 1.0f, 0, 0 },
+        { "wolf_pelt",    TXT_ITEM_WOLF_PELT,   TXT_ITEM_WOLF_PELT_EN,    ItemType::Material, 0, 1.0f, 0, 0 },
+        { "bear_paw",     TXT_ITEM_BEAR_PAW,   TXT_ITEM_BEAR_PAW_EN,     ItemType::Material, 0, 1.0f, 0, 0 },
+        { "fire_flower",  TXT_ITEM_FIRE_FLOWER, TXT_ITEM_FIRE_FLOWER_EN,  ItemType::Material, 0, 1.0f, 0, 0 },
 
         // ---- 武器 ----
-        { "wooden_sword", "木劍",   "Wooden Sword", ItemType::Weapon,   0, 1.0f, 0, 0 },
-        { "iron_sword",   "鐵劍",   "Iron Sword",   ItemType::Weapon,   8, 1.0f, 0, 0 },
-        { "fang_sword",   "狼牙劍", "Fang Sword",   ItemType::Weapon,  15, 0.7f, 0, 0 },
+        { "wooden_sword", TXT_ITEM_WOODEN_SWORD,   TXT_ITEM_WOODEN_SWORD_EN, ItemType::Weapon,   0, 1.0f, 0, 0 },
+        { "iron_sword",   TXT_ITEM_IRON_SWORD,   TXT_ITEM_IRON_SWORD_EN,   ItemType::Weapon,   8, 1.0f, 0, 0 },
+        { "fang_sword",   TXT_ITEM_FANG_SWORD, TXT_ITEM_FANG_SWORD_EN,   ItemType::Weapon,  15, 0.7f, 0, 0 },
 
         // ---- 工具（效果寫在 Gatherable 的資料表裡）----
-        { "axe",          "採集斧", "Axe",          ItemType::Tool,     0, 1.0f, 0, 0 },
-        { "pickaxe",      "礦鎬",   "Pickaxe",      ItemType::Tool,     0, 1.0f, 0, 0 },
+        { "axe",          TXT_ITEM_AXE, TXT_ITEM_AXE_EN,          ItemType::Tool,     0, 1.0f, 0, 0 },
+        { "pickaxe",      TXT_ITEM_PICKAXE,   TXT_ITEM_PICKAXE_EN,      ItemType::Tool,     0, 1.0f, 0, 0 },
 
         // ---- 丹藥 ----
-        { "heal_pill",       "回血丹", "Heal Pill",       ItemType::Pill, 0, 1.0f, 50,  0 },
-        { "qi_pill",         "聚氣丹", "Qi Pill",         ItemType::Pill, 0, 1.0f,  0, 30 },
+        { "heal_pill",       TXT_ITEM_HEAL_PILL, TXT_ITEM_HEAL_PILL_EN,       ItemType::Pill, 0, 1.0f, 50,  0 },
+        { "qi_pill",         TXT_ITEM_QI_PILL, TXT_ITEM_QI_PILL_EN,         ItemType::Pill, 0, 1.0f,  0, 30 },
         // 築基丹：只有練氣三層能吃，吃了之後下一次突破成功率變 80%（見 Player::eatPill）
-        { "foundation_pill", "築基丹", "Foundation Pill", ItemType::Pill, 0, 1.0f,  0,  0 },
+        { "foundation_pill", TXT_ITEM_FOUNDATION_PILL, TXT_ITEM_FOUNDATION_PILL_EN, ItemType::Pill, 0, 1.0f,  0,  0 },
     };
 }
 

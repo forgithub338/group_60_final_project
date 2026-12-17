@@ -1,4 +1,5 @@
 #include "Monster.h"
+#include "Text.h"
 #include "Random.h"
 #include "AudioManager.h"
 #include <cmath>
@@ -13,9 +14,9 @@ namespace {
 
 const MonsterStats& Monster::statsFor(MonsterType type) {
     // size = 碰撞框邊長。圖放大兩倍後，碰撞框也跟著調大到差不多包住身體（靈液怪 28 -> 44、妖狼 36 -> 52）
-    static const MonsterStats SLIME = { "Slime", 44,  40,  6,  0,  60, 150, 1.0f, 15,
+    static const MonsterStats SLIME = { TXT_MONSTER_SLIME, 44,  40,  6,  0,  60, 150, 1.0f, 15,
         al_map_rgb(90, 160, 230), {{"slime_gel", 1, 2, 1.0f}, {"spirit_herb", 1, 1, 0.3f}}};
-    static const MonsterStats WOLF  = { "Wolf",  52,  90, 14,  3, 110, 220, 0.8f, 40,
+    static const MonsterStats WOLF  = { TXT_MONSTER_WOLF,  52,  90, 14,  3, 110, 220, 0.8f, 40,
         al_map_rgb(150, 110, 80), {{"wolf_fang", 1, 1, 0.8f}, {"wolf_pelt", 1, 1, 0.5f}}};
 
     switch (type) {
@@ -211,4 +212,4 @@ void Monster::draw(float camX, float camY) const {
     }
 
     if (hp < maxHp) drawHpBar(x - camX, y - camY);
-}
+}

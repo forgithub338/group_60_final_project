@@ -1,2 +1,4 @@
 game.exe
+*.tgz
+.claude_tmp
 *.o

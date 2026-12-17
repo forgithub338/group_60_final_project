@@ -1,4 +1,5 @@
 #include "Player.h"
+#include "Text.h"
 #include "Random.h"
 #include "ItemDB.h"
 #include <allegro5/allegro_primitives.h>
@@ -14,10 +15,10 @@ namespace {
     };
 
     const RealmInfo REALMS[] = {
-        { "練氣一層", "Qi 1", 100, 0.9f, 30, 4, 1 },
-        { "練氣二層", "Qi 2", 200, 0.7f, 40, 5, 2 },
-        { "練氣三層", "Qi 3", 400, 0.5f, 80, 8, 3 },
-        { "築基期", "Foundation", 400, 0.0f, 100, 10, 4 },
+        { TXT_REALM_QI_1, TXT_REALM_QI_1_EN, 100, 0.9f, 30, 4, 1 },
+        { TXT_REALM_QI_2, TXT_REALM_QI_2_EN, 200, 0.7f, 40, 5, 2 },
+        { TXT_REALM_QI_3, TXT_REALM_QI_3_EN, 400, 0.5f, 80, 8, 3 },
+        { TXT_REALM_FOUNDATION, TXT_REALM_FOUNDATION_EN, 400, 0.0f, 100, 10, 4 },
     };
 
     const RealmInfo& info(Realm r) { return REALMS[static_cast<int>(r)]; }

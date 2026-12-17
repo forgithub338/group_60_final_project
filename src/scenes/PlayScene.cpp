@@ -1,4 +1,5 @@
 #include "PlayScene.h"
+#include "Text.h"
 #include "ItemDB.h"
 #include "AudioManager.h"
 #include <allegro5/allegro_primitives.h>
@@ -15,8 +16,8 @@ namespace {
         MapId portalTo;
     };
     const MapInfo MAPS[] = {
-        { "assets/maps/village.txt", "Qingyun Village",     MapId::Wilds },
-        { "assets/maps/wilds.txt",   "Spirit Beast Forest", MapId::Village },
+        { "assets/maps/village.txt", TXT_MAP_VILLAGE, MapId::Wilds },
+        { "assets/maps/wilds.txt",   TXT_MAP_WILDS,   MapId::Village },
     };
     const MapInfo& mapInfo(MapId id) { return MAPS[static_cast<int>(id)]; }
     
@@ -120,15 +121,15 @@ void PlayScene::handleEvent(const ALLEGRO_EVENT& ev) {
                     BreakthroughResult result = player.tryBreakthrough();
                     if (result == BreakthroughResult::Success) {
                         AudioManager::play("breakthrough_success");
-                        setMessage(std::string("Breakthrough! Now ") + player.realmLabel());
+                        setMessage(textf(TXT_FMT_BREAK_OK, player.realmLabel()));
                         if (player.reachedFoundation()) victoryTimer = 0.3;
                     } else if (result == BreakthroughResult::Failed) {
                         stats.failedBreakthroughs++;
                         AudioManager::play("breakthrough_fail");
-                        setMessage("Breakthrough failed... lost some cultivation");
+                        setMessage(TXT_MSG_BREAK_FAIL);
                     } else if (result == BreakthroughResult::NotEnough) {
-                        setMessage("Not enough cultivation");
-                    } else setMessage("Already at Foundation");
+                        setMessage(TXT_MSG_BREAK_NOT_ENOUGH);
+                    } else setMessage(TXT_MSG_BREAK_MAXED);
                     break;
                 }
                 case ALLEGRO_KEY_C:
@@ -176,7 +177,7 @@ void PlayScene::handleBagEvent(const ALLEGRO_EVENT& ev) {
         case PanelActionType::UnequipPill:
             if (player.unequipPill()) {
                 AudioManager::play("ui_click");
-                setMessage("丹藥放回背包");
+                setMessage(TXT_MSG_PILL_BACK);
             }
             break;
         case PanelActionType::None:
@@ -197,11 +198,10 @@ void PlayScene::playerAttack() {
             stats.kills++;
             player.addCultivation(m.getCultivationReward());
             if (m.isType(MonsterType::Slime)) quest.onSlimeKilled();
-            std::string text = std::string(m.getName()) + " killed! +" +
-                               std::to_string(m.getCultivationReward()) + " cultivation";
+            std::string text = textf(TXT_FMT_KILLED, m.getName(), m.getCultivationReward());
             for (const ItemStack& item : m.rollDrops()) {
                 player.getInventory().add(item);
-                text += ", " + item.itemId + " x" + std::to_string(item.count);
+                text += textf(TXT_FMT_DROP, item.itemId.c_str(), item.count);
             }
             AudioManager::play("monster_die");
             setMessage(text);
@@ -215,11 +215,10 @@ void PlayScene::playerAttack() {
         if (b.isDead()) { // 剛被打死：給修為、擲掉落
             stats.kills++;
             player.addCultivation(b.getCultivationReward());
-            std::string text = std::string(b.getName()) + " killed! +" +
-                               std::to_string(b.getCultivationReward()) + " cultivation";
+            std::string text = textf(TXT_FMT_KILLED, b.getName(), b.getCultivationReward());
             for (const ItemStack& item : b.rollDrops()) {
                 player.getInventory().add(item);
-                text += ", " + ItemDB::label(item.itemId) + " x" + std::to_string(item.count);
+                text += textf(TXT_FMT_DROP, ItemDB::label(item.itemId).c_str(), item.count);
             }
             AudioManager::play("monster_die", 1.0f, 0.6f);
             setMessage(text);
@@ -386,14 +385,13 @@ void PlayScene::finishDialogue() {
     switch(pendingAction) {
         case DialogueAction::AcceptQuest:
             quest.accept();
-            setMessage("接下任務：清除靈液怪");
+            setMessage(TXT_MSG_QUEST_ACCEPTED);
             break;
         case DialogueAction::TurnInQuest:
             quest.turnIn();
             player.getInventory().add("heal_pill", SlimeQuest::REWARD_PILLS);
             player.addCultivation(SlimeQuest::REWARD_CULTIVATION);
-            setMessage("任務完成！獲得 回血丹 x" + std::to_string(SlimeQuest::REWARD_PILLS) +
-                    "、修為 +" + std::to_string(SlimeQuest::REWARD_CULTIVATION));
+            setMessage(textf(TXT_FMT_QUEST_DONE, SlimeQuest::REWARD_PILLS, SlimeQuest::REWARD_CULTIVATION));
             break;
         case DialogueAction::None:
             break;
@@ -412,7 +410,7 @@ void PlayScene::drawNpcLabels() {
         al_draw_text(f, al_map_rgb(0, 0, 0), sx + 2, sy + 2, ALLEGRO_ALIGN_CENTRE, n.getName());
         al_draw_text(f, al_map_rgb(255, 255, 255), sx, sy, ALLEGRO_ALIGN_CENTRE, n.getName());
         // 站在旁邊：名字上面再浮一個「[E] 對話」
-        if (&n == near) drawPrompt(n.centerX(), n.visualTop() - lineH - 4, "[E] 對話", al_map_rgb(255, 230, 120));
+        if (&n == near) drawPrompt(n.centerX(), n.visualTop() - lineH - 4, TXT_PROMPT_TALK, al_map_rgb(255, 230, 120));
     }
 }
 
@@ -449,7 +447,7 @@ void PlayScene::drawInteractPrompts() {
     if (map.portalAt(player.hitbox(), portal)) {
         // 畫在傳送門上方；主角站在門上時頭可能比門還高，就畫在主角頭上，免得被蓋住
         float top = std::min(portal.y, player.visualTop());
-        drawPrompt(portal.x + portal.w / 2, top, "[E] 傳送", al_map_rgb(150, 220, 255));
+        drawPrompt(portal.x + portal.w / 2, top, TXT_PROMPT_PORTAL, al_map_rgb(150, 220, 255));
         return;                // 傳送門第二優先
     }
 
@@ -458,7 +456,7 @@ void PlayScene::drawInteractPrompts() {
     Rect area;
     if (nearbyStation(&station, &area)) {
         float top = std::min(area.y, player.visualTop());
-        const char* text = (station == Station::Forge) ? "[E] 鍛造" : "[E] 煉丹";
+        const char* text = (station == Station::Forge) ? TXT_PROMPT_FORGE : TXT_PROMPT_FURNACE;
         drawPrompt(area.x + area.w / 2, top, text, al_map_rgb(255, 190, 120));
         return;
     }
@@ -466,7 +464,7 @@ void PlayScene::drawInteractPrompts() {
     // 採集物：正在採的時候頭上已經有進度條，就不再顯示提示
     if (Gatherable* g = nearbyGatherable()) {
         if (!g->isGathering())
-            drawPrompt(g->centerX(), g->visualTop(), "[E] 採集", al_map_rgb(170, 255, 150));
+            drawPrompt(g->centerX(), g->visualTop(), TXT_PROMPT_GATHER, al_map_rgb(170, 255, 150));
     }
 }
 
@@ -487,7 +485,7 @@ void PlayScene::updateFade(double dt) {
 
     if (fade == Fade::Out) {
         loadMap(pendingMap, '*');
-       setMessage(std::string("Entered ") + mapInfo(currentMap).name);
+       setMessage(textf(TXT_FMT_ENTERED_MAP, mapInfo(currentMap).name));
        fade = Fade::In;
        fadeTimer = FADE_TIME;
     } else {
@@ -504,7 +502,7 @@ void PlayScene::respawnInVillage() {
 
 void PlayScene::onResume() {
     for (bool& k : keys) k = false;
-    setMessage("You respawned in Qingyun Village");
+    setMessage(TXT_MSG_RESPAWNED);
 }
 
 void PlayScene::updateGathering(double dt) {
@@ -525,24 +523,24 @@ void PlayScene::updateGathering(double dt) {
 
     float speed = target->toolSpeed(player.getInventory());
     if (speed == 0) {
-        setMessage("Need " + ItemDB::label(target->getRequiredTool()));
+        setMessage(textf(TXT_FMT_NEED_TOOL, ItemDB::label(target->getRequiredTool()).c_str()));
         return;
     }
 
     gatherSoundTimer -= dt;
     if (gatherSoundTimer <= 0) {
         std::string n = target->getName();
-        if (n == "Iron Ore") AudioManager::play("gather_mine");
-        else if (n == "Tree") AudioManager::play("gather_wood");
+        if (n == TXT_GATHER_ORE) AudioManager::play("gather_mine");
+        else if (n == TXT_GATHER_TREE) AudioManager::play("gather_wood");
         else AudioManager::play("gather_herb");
         gatherSoundTimer = 0.5;
     }
 
     if (target->gather(dt * speed)) {
-        std::string text = std::string("Gathered ") + target->getName(); 
+        std::string text = textf(TXT_FMT_GATHERED, target->getName());
         for (const ItemStack& item : target->rollDrops()) {
             player.getInventory().add(item);
-            text += ", " + item.itemId + " x" + std::to_string(item.count);
+            text += textf(TXT_FMT_DROP, item.itemId.c_str(), item.count);
         }
         AudioManager::play("pickup");
         setMessage(text);
@@ -563,7 +561,7 @@ bool PlayScene::nearbyStation(Station* station, Rect* area) {
 void PlayScene::tryOpenCrafting() {
     Station station;
     if (!nearbyStation(&station)) {
-        setMessage("要站在鍛造台或煉丹爐旁邊才能合成");
+        setMessage(TXT_MSG_NOT_AT_STATION);
         return;
     }
     crafting.open(station);
@@ -595,12 +593,12 @@ void PlayScene::craftRecipe(int index) {
     std::string name = item ? item->name : r.resultId;
 
     if (!Crafting::craft(player.getInventory(), r)) {
-        setMessage("材料不足，做不出 " + name);
+        setMessage(textf(TXT_FMT_CRAFT_FAIL, name.c_str()));
         return;
     }
     AudioManager::play("craft_done");
     crafting.flashResult();   // 成品格閃一下
-    setMessage("合成了 " + name + "（已放進背包）");
+    setMessage(textf(TXT_FMT_CRAFT_OK, name.c_str()));
 }
 
 void PlayScene::useBagItem(const std::string& id) {
@@ -610,12 +608,12 @@ void PlayScene::useBagItem(const std::string& id) {
 
     if (item->type == ItemType::Weapon && player.equipWeapon(id)) {
         AudioManager::play("ui_confirm");
-        setMessage("裝備了 " + name);
+        setMessage(textf(TXT_FMT_EQUIPPED, name.c_str()));
     } else if (item->type == ItemType::Pill && player.setPill(id)) {
         AudioManager::play("ui_confirm");
-        setMessage(name + " 放進丹藥欄，按 [X] 服用");
+        setMessage(textf(TXT_FMT_PILL_SET, name.c_str()));
     } else {
-        setMessage(name + " 不能裝備");
+        setMessage(textf(TXT_FMT_CANT_EQUIP, name.c_str()));
     }
 }
 
@@ -623,12 +621,12 @@ void PlayScene::eatPill() {
     std::string id = player.getPillSlot().itemId;
     switch (player.eatPill()) {
         case PillResult::Eaten:         
-            setMessage("Ate " + ItemDB::label(id));
+            setMessage(textf(TXT_FMT_ATE, ItemDB::label(id).c_str()));
             AudioManager::play("pill_eat");
             break;
-        case PillResult::Empty:         setMessage("丹藥欄是空的（按 I 打開背包，點一下丹藥）"); break;
-        case PillResult::WrongRealm:    setMessage("Foundation Pill needs Qi 3"); break;
-        case PillResult::AlreadyActive: setMessage("Foundation Pill already active"); break;
+        case PillResult::Empty:         setMessage(TXT_MSG_PILL_EMPTY); break;
+        case PillResult::WrongRealm:    setMessage(TXT_MSG_PILL_WRONG_REALM); break;
+        case PillResult::AlreadyActive: setMessage(TXT_MSG_PILL_ACTIVE); break;
     }
 }
 
@@ -706,7 +704,7 @@ void PlayScene::drawHud() {
     for (const Bear& b : bears) b.drawBossBar(uiFont(), screenW);
 
     al_draw_text(font, al_map_rgb(180, 180, 180), 10, screenH - 20, 0,
-                 "WASD: move  Q: attack  E: talk/gather/portal/craft  I: bag  K: breakthrough  C: +100 (cheat)  ESC: quit");
+                 TXT_HUD_CONTROLS);
     if (messageTimer > 0)
         al_draw_text(uiFont(), al_map_rgb(255, 230, 120), screenW / 2, screenH - 45, ALLEGRO_ALIGN_CENTRE, message.c_str());
 }

@@ -1,4 +1,5 @@
 #include "CraftingPanel.h"
+#include "Text.h"
 #include "ItemDB.h"
 #include <allegro5/allegro_image.h>
 #include <allegro5/allegro_primitives.h>
@@ -45,23 +46,21 @@ namespace {
 
     // 成品的效果說明（從 ItemDB 的數值產生）
     std::string describe(const ItemInfo& item) {
-        char buf[96];
         std::string id = item.id;
         switch (item.type) {
             case ItemType::Weapon:
-                std::snprintf(buf, sizeof(buf), "攻擊 +%d", item.atkBonus);
-                return std::string(buf) + (item.cooldownScale < 1.0f ? "，出手更快" : "");
+                return textf(TXT_FMT_DESC_ATK, item.atkBonus) + (item.cooldownScale < 1.0f ? TXT_DESC_FAST_SUFFIX : "");
             case ItemType::Tool:
-                if (id == "axe") return "放在背包裡，砍樹速度變兩倍";
-                if (id == "pickaxe") return "放在背包裡，才挖得動靈石礦";
-                return "採集工具";
+                if (id == "axe") return TXT_DESC_AXE;
+                if (id == "pickaxe") return TXT_DESC_PICKAXE;
+                return TXT_DESC_TOOL;
             case ItemType::Pill:
-                if (id == "foundation_pill") return "練氣三層服用，下次突破成功率 80%";
-                if (item.heal > 0) { std::snprintf(buf, sizeof(buf), "回復 %d 點生命", item.heal); return buf; }
-                if (item.cultivation > 0) { std::snprintf(buf, sizeof(buf), "修為 +%d", item.cultivation); return buf; }
+                if (id == "foundation_pill") return TXT_DESC_FOUNDATION_PILL_SHORT;
+                if (item.heal > 0) return textf(TXT_FMT_DESC_HEAL, item.heal);
+                if (item.cultivation > 0) return textf(TXT_FMT_DESC_QI, item.cultivation);
                 return "";
             default:
-                return "素材";
+                return TXT_DESC_MATERIAL_SHORT;
         }
     }
 
@@ -295,7 +294,7 @@ void CraftingPanel::drawRecipeList(const Inventory& inv, const ALLEGRO_FONT* zh)
         shadowText(zh, can ? colText() : colGray(), b.x + 58, ty, 0, nameOf(r.resultId));
 
         // 3. 右邊小字：材料夠就寫「可合成」
-        if (can) shadowText(zh, colOk(), b.x + b.w - 16, ty, ALLEGRO_ALIGN_RIGHT, "可合成");
+        if (can) shadowText(zh, colOk(), b.x + b.w - 16, ty, ALLEGRO_ALIGN_RIGHT, TXT_CRAFT_CAN);
 
         // 4. 選到的那行畫金框
         if (i == selected)
@@ -307,7 +306,7 @@ void CraftingPanel::drawDetail(const Inventory& inv, const ALLEGRO_FONT* font, c
     (void)font;
     const Recipe* r = current();
     if (!r) {
-        shadowText(zh, colGray(), detailArea.x + 8, detailArea.y + 8, 0, "這裡沒有可以做的東西");
+        shadowText(zh, colGray(), detailArea.x + 8, detailArea.y + 8, 0, TXT_CRAFT_NOTHING);
         return;
     }
     bool can = Crafting::canCraft(inv, *r);
@@ -324,14 +323,14 @@ void CraftingPanel::drawDetail(const Inventory& inv, const ALLEGRO_FONT* font, c
         bool enough = have >= need.count;
         float cx = b.x + b.w / 2;
         shadowText(zh, colText(), cx, b.y + b.h + 4, ALLEGRO_ALIGN_CENTRE, nameOf(need.itemId));
-        std::string cnt = std::to_string(have) + "/" + std::to_string(need.count);
+        std::string cnt = textf(TXT_FMT_CRAFT_HAVE_NEED, have, need.count);
         shadowText(zh, enough ? colOk() : colLack(), cx, b.y + b.h + 4 + LINE, ALLEGRO_ALIGN_CENTRE, cnt);
     }
 
     // ---- 2. 箭頭：材料夠就換成金色的 ----
     ALLEGRO_BITMAP* arrow = can ? arrowReadyImg : arrowImg;
     if (arrow) al_draw_bitmap(arrow, arrowBox.x, arrowBox.y, 0);
-    else shadowText(zh, can ? colGold() : colGray(), arrowBox.x + ARROW_W / 2, arrowBox.y, ALLEGRO_ALIGN_CENTRE, "→");
+    else shadowText(zh, can ? colGold() : colGray(), arrowBox.x + ARROW_W / 2, arrowBox.y, ALLEGRO_ALIGN_CENTRE, TXT_CRAFT_ARROW);
 
     // ---- 3. 成品格（材料不夠時圖示畫半透明，看得出「還做不出來」）----
     drawSlotImg(resultImg, resultBox);
@@ -357,7 +356,7 @@ void CraftingPanel::drawDetail(const Inventory& inv, const ALLEGRO_FONT* font, c
     float ty = resultBox.y + SLOT + 4 + LINE * 2 + 18;   // 排在材料的名字 / 數量下面
     const ItemInfo* info = ItemDB::find(r->resultId);
     shadowText(zh, info ? typeColor(info->type) : colText(), detailArea.x + 8, ty, 0, nameOf(r->resultId));
-    std::string owned = "背包裡有 " + std::to_string(inv.count(r->resultId)) + " 個";
+    std::string owned = textf(TXT_FMT_CRAFT_OWNED, inv.count(r->resultId));
     shadowText(zh, colGray(), detailArea.x + DETAIL_W - 8, ty, ALLEGRO_ALIGN_RIGHT, owned);
     if (info) shadowText(zh, colText(), detailArea.x + 8, ty + LINE, 0, describe(*info));
 
@@ -375,7 +374,7 @@ void CraftingPanel::drawDetail(const Inventory& inv, const ALLEGRO_FONT* font, c
     }
     float lineH = al_get_font_line_height(zh);
     shadowText(zh, can ? colGold() : colGray(), bb.x + bb.w / 2, bb.y + (bb.h - lineH) / 2,
-               ALLEGRO_ALIGN_CENTRE, can ? "合成" : "材料不足");
+               ALLEGRO_ALIGN_CENTRE, can ? TXT_CRAFT_BUTTON : TXT_CRAFT_BUTTON_NO);
 }
 
 void CraftingPanel::draw(const Inventory& inv, const ALLEGRO_FONT* font, const ALLEGRO_FONT* zhFont) const {
@@ -391,8 +390,8 @@ void CraftingPanel::draw(const Inventory& inv, const ALLEGRO_FONT* font, const A
         drawStretched(stationImg[s], tx, ty - 4, 40, 40);
         tx += 48;
     }
-    const char* title = (station == Station::Forge) ? "鍛造台" : "煉丹爐";
-    const char* sub = (station == Station::Forge) ? "打造武器與工具" : "煉製丹藥";
+    const char* title = (station == Station::Forge) ? TXT_CRAFT_FORGE : TXT_CRAFT_FURNACE;
+    const char* sub = (station == Station::Forge) ? TXT_CRAFT_FORGE_SUB : TXT_CRAFT_FURNACE_SUB;
     shadowText(zh, colGold(), tx, ty + 4, 0, title);
     shadowText(zh, colGray(), tx + al_get_text_width(zh, title) + 16, ty + 4, 0, sub);
 
@@ -400,5 +399,5 @@ void CraftingPanel::draw(const Inventory& inv, const ALLEGRO_FONT* font, const A
     drawDetail(inv, font, zh);
 
     shadowText(zh, colGray(), panel.x + panel.w / 2, panel.y + panel.h - 36, ALLEGRO_ALIGN_CENTRE,
-               "[E] / [ESC] 關閉　↑↓ 選配方　ENTER 或點按鈕：合成");
+               TXT_CRAFT_CONTROLS);
 }

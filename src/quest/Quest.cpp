@@ -1,4 +1,5 @@
 #include "Quest.h"
+#include "Text.h"
 
 void SlimeQuest::accept() {
     if (state == State::NotStarted) state = State::Active;
@@ -17,9 +18,9 @@ void SlimeQuest::turnIn() {
 std::string SlimeQuest::traceText() const {
      switch (state) {
         case State::Active:
-            return "任務：擊敗靈液怪 " + std::to_string(kills) + "/" + std::to_string(TARGET);
+            return textf(TXT_FMT_QUEST_KILL, kills, TARGET);
         case State::ReadyToTurnIn:
-            return "任務：回村找李長老回報";
+            return TXT_QUEST_RETURN;
         default:
             return "";   // 還沒接、已完成：不顯示
     }

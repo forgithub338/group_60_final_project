@@ -1,4 +1,5 @@
 #include "VictoryScene.h"
+#include "Text.h"
 #include <allegro5/allegro_primitives.h>
 #include <cmath>
 #include <cstdio>
@@ -8,8 +9,8 @@ enum { BTN_REPLAY = 0, BTN_MENU = 1 };
 
 VictoryScene::VictoryScene(const ALLEGRO_FONT* font, const RunStats& stats) 
     : EndScene(font, "assets/images/background/bg_victory.png", al_map_rgb(255, 255, 255)), stats(stats) {
-    buttons.emplace_back("REPLAY", 1080, 420, 280, 96);
-    buttons.emplace_back("MENU", 1080, 540, 280, 96);
+    buttons.emplace_back(TXT_BTN_REPLAY, 1080, 420, 280, 96);
+    buttons.emplace_back(TXT_BTN_MENU, 1080, 540, 280, 96);
 }
 
 void VictoryScene::activate(int index) {
@@ -33,26 +34,26 @@ void VictoryScene::drawContent() {
     // 標題(上下浮動效果)
     float floatY = 4 * std::sin(time * 2.0);
     drawText(LARGE, al_map_rgb(255, 215, 90), 640, 50 + floatY, ALLEGRO_ALIGN_CENTRE,
-            "築基成功", "FOUNDATION ESTABLISHED");
+            TXT_VICTORY_TITLE, TXT_VICTORY_TITLE_EN);
     drawText(SMALL, al_map_rgb(240, 235, 215), 640, 125, ALLEGRO_ALIGN_CENTRE,
-            "恭喜道友踏入築基期，仙途自此開啟！", "You have reached the Foundation realm!");
+            TXT_VICTORY_SUBTITLE, TXT_VICTORY_SUBTITLE_EN);
     
     // 資訊面板
     drawPanel(40, 250, 340, 320);
     ALLEGRO_COLOR gold = al_map_rgb(255, 215, 90);
     ALLEGRO_COLOR white = al_map_rgb(235, 230, 220);
-    drawText(MEDIUM, gold, 210, 270, ALLEGRO_ALIGN_CENTRE, "修行紀錄", "RECORD");
+    drawText(MEDIUM, gold, 210, 270, ALLEGRO_ALIGN_CENTRE, TXT_VICTORY_RECORD, TXT_VICTORY_RECORD_EN);
 
     int total = (int)stats.playTime;
     char timeText[16];
-    std::snprintf(timeText, sizeof(timeText), "%02d:%02d", total / 60, total % 60);
+    std::snprintf(timeText, sizeof(timeText), TXT_FMT_VICTORY_TIME, total / 60, total % 60);
     
     struct Row { const char* zh; const char* en; std::string value; };
     Row rows[] = {
-        { "修行時間", "Time",     timeText },
-        { "斬殺妖獸", "Kills",    std::to_string(stats.kills) },
-        { "隕落次數", "Deaths",   std::to_string(stats.deaths) },
-        { "突破失敗", "Failed",   std::to_string(stats.failedBreakthroughs) },
+        { TXT_VICTORY_ROW_TIME,   TXT_VICTORY_ROW_TIME_EN,   timeText },
+        { TXT_VICTORY_ROW_KILLS,  TXT_VICTORY_ROW_KILLS_EN,  std::to_string(stats.kills) },
+        { TXT_VICTORY_ROW_DEATHS, TXT_VICTORY_ROW_DEATHS_EN, std::to_string(stats.deaths) },
+        { TXT_VICTORY_ROW_FAILED, TXT_VICTORY_ROW_FAILED_EN, std::to_string(stats.failedBreakthroughs) },
     };
 
     float y = 340;

@@ -1,4 +1,5 @@
 #include "DialogueBox.h"
+#include "Text.h"
 #include <allegro5/allegro_primitives.h>
 #include <cmath>
 
@@ -113,6 +114,6 @@ void DialogueBox::draw(int screenW, int screenH) const {
     if (shownChars >= utf8Length(line) && std::fmod(blinkTimer, 0.8) < 0.5) {
         float ax = x + w - 34, ay = y + h - 30;
         al_draw_filled_triangle(ax, ay, ax + 16, ay, ax + 8, ay + 10, al_map_rgb(255, 215, 100));
-        al_draw_text(font, al_map_rgb(200, 200, 200), ax - 8, ay - 6, ALLEGRO_ALIGN_RIGHT, "E");
+        al_draw_text(font, al_map_rgb(200, 200, 200), ax - 8, ay - 6, ALLEGRO_ALIGN_RIGHT, TXT_DIALOGUE_NEXT_KEY);
     }
 }

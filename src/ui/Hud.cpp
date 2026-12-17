@@ -1,4 +1,5 @@
 #include "Hud.h"
+#include "Text.h"
 #include "UiText.h"
 #include <allegro5/allegro_image.h>
 #include <allegro5/allegro_primitives.h>
@@ -172,41 +173,41 @@ void Hud::draw(const Player& player, const ALLEGRO_FONT* font, const ALLEGRO_FON
     // 右邊的小提示，一次只顯示最重要的一個
     double t = al_get_time();
     if (player.reachedFoundation()) {
-        shadowText(zh, colGold(), px + PANEL_W - TEXT_PAD, py + REALM_Y, ALLEGRO_ALIGN_RIGHT, "大道初成");
+        shadowText(zh, colGold(), px + PANEL_W - TEXT_PAD, py + REALM_Y, ALLEGRO_ALIGN_RIGHT, TXT_HUD_MAXED);
     } else if (player.canBreakthrough()) {
         // 修為滿了：閃爍提醒按 K（sin 讓亮度在 0.55~1 之間來回）
         float k = 0.775f + 0.225f * std::sin(t * 6.0);
         ALLEGRO_COLOR c = al_map_rgb_f(0.59f * k, 0.92f * k, 0.63f * k);
-        shadowText(zh, c, px + PANEL_W - TEXT_PAD, py + REALM_Y, ALLEGRO_ALIGN_RIGHT, "[K] 可突破");
+        shadowText(zh, c, px + PANEL_W - TEXT_PAD, py + REALM_Y, ALLEGRO_ALIGN_RIGHT, TXT_HUD_CAN_BREAK);
     } else if (player.foundationPillActive()) {
-        shadowText(zh, colGreen(), px + PANEL_W - TEXT_PAD, py + REALM_Y, ALLEGRO_ALIGN_RIGHT, "築基丹生效");
+        shadowText(zh, colGreen(), px + PANEL_W - TEXT_PAD, py + REALM_Y, ALLEGRO_ALIGN_RIGHT, TXT_HUD_PILL_ACTIVE);
     }
 
     // ===== 3. 生命條 =====
     drawIcon(iconHpImg, px + ICON_X, py + HP_Y + FRAME_H / 2 - 16, al_map_rgb(220, 50, 50));
     float hpRatio = player.getMaxHp() > 0 ? (float)player.getHp() / player.getMaxHp() : 0;
-    std::string hpText = std::to_string(player.getHp()) + " / " + std::to_string(player.getMaxHp());
+    std::string hpText = textf(TXT_FMT_HUD_VALUE, player.getHp(), player.getMaxHp());
     drawBar(px + BAR_X, py + HP_Y, barHpImg, al_map_rgb(200, 40, 40), hpRatio, hpText, zh);
 
     // ===== 4. 修為條（icon_qi.png 靈氣火焰；圖載入失敗才退回寫一個「修」字）=====
     if (iconQiImg) al_draw_bitmap(iconQiImg, px + ICON_X, py + QI_Y + FRAME_H / 2 - 16, 0);
-    else shadowText(zh, colTeal(), px + ICON_X + 16, textTopFor(zh, py + QI_Y + FRAME_H / 2), ALLEGRO_ALIGN_CENTRE, "修");
+    else shadowText(zh, colTeal(), px + ICON_X + 16, textTopFor(zh, py + QI_Y + FRAME_H / 2), ALLEGRO_ALIGN_CENTRE, TXT_HUD_QI_GLYPH);
     float qiRatio;
     std::string qiText;
     if (player.reachedFoundation()) {
         qiRatio = 1.0f;
-        qiText = "圓滿";
+        qiText = TXT_HUD_QI_FULL;
     } else {
         int need = player.cultivationNeeded();
         qiRatio = need > 0 ? (float)player.getCultivation() / need : 0;
-        qiText = std::to_string(player.getCultivation()) + " / " + std::to_string(need);
+        qiText = textf(TXT_FMT_HUD_VALUE, player.getCultivation(), need);
     }
     drawBar(px + BAR_X, py + QI_Y, barQiImg, al_map_rgb(40, 170, 140), qiRatio, qiText, zh);
 
     // ===== 5. 面板下面：武器格 + 丹藥格（跟背包同一種格子）=====
-    drawSlot(px, ROW_Y, player.getWeapon(), 1, ghostWeaponImg, "Q", font);
+    drawSlot(px, ROW_Y, player.getWeapon(), 1, ghostWeaponImg, TXT_HUD_KEY_WEAPON, font);
     const ItemStack& pill = player.getPillSlot();
-    drawSlot(px + SLOT + 4, ROW_Y, pill.count > 0 ? pill.itemId : "", pill.count, ghostPillImg, "X", font);
+    drawSlot(px + SLOT + 4, ROW_Y, pill.count > 0 ? pill.itemId : "", pill.count, ghostPillImg, TXT_HUD_KEY_PILL, font);
 
     // ===== 6. 攻擊 / 防禦：深色底框 + 圖示 + 數字 =====
     float sx = STATS_X, sy = ROW_Y + 6, sh = SLOT - 12;

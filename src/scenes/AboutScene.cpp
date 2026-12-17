@@ -1,11 +1,12 @@
 #include "AboutScene.h"
+#include "Text.h"
 #include "UiText.h"
 #include <allegro5/allegro_image.h>
 #include <allegro5/allegro_primitives.h>
 #include <string>
 
 AboutScene::AboutScene(const ALLEGRO_FONT* font)
-    : font(font), backButton("BACK", 640, 640) {
+    : font(font), backButton(TXT_BTN_BACK, 640, 640) {
     background     = al_load_bitmap("assets/images/background/bg_menu.png");
     buttonImg      = al_load_bitmap("assets/images/uiComponent/button.png");
     buttonHoverImg = al_load_bitmap("assets/images/uiComponent/button_hover.png");
@@ -40,25 +41,12 @@ void AboutScene::draw() {
     ALLEGRO_COLOR gold  = al_map_rgb(255, 215, 90);
     ALLEGRO_COLOR white = al_map_rgb(235, 235, 235);
 
-    drawTextScaled(font, gold, 640, 70, 4, ALLEGRO_ALIGN_CENTRE, "ABOUT");
+    drawTextScaled(font, gold, 640, 70, 4, ALLEGRO_ALIGN_CENTRE, TXT_ABOUT_TITLE);
 
-    const char* lines[] = {
-        "WenDao ZhuJi - a 2D cultivation RPG.",
-        "Fight monsters, gather herbs and ore, craft pills and swords,",
-        "and break through to Foundation Establishment to win.",
-        "",
-        "CONTROLS",
-        "WASD move   Q attack   E gather (hold)   K breakthrough",
-        "I bag   R craft   X eat pill   ESC back to menu",
-        "",
-        "CREDITS",
-        "Programming: (your name / student ID)",
-        "Engine: Allegro 5",
-        "Art: AI-generated, see CREDITS.md",
-    };
+    // 每一行的內容在 Text.h 的 TXT_ABOUT_LINES
     float y = 130;
-    for (const char* line : lines) {
-        bool heading = std::string(line) == "CONTROLS" || std::string(line) == "CREDITS";
+    for (const char* line : TXT_ABOUT_LINES) {
+        bool heading = std::string(line) == TXT_ABOUT_HEADING_CONTROLS || std::string(line) == TXT_ABOUT_HEADING_CREDITS;
         drawTextScaled(font, heading ? gold : white, 640, y, 2, ALLEGRO_ALIGN_CENTRE, line);
         y += 32;
     }

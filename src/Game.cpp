@@ -1,4 +1,5 @@
 #include "Game.h"
+#include "Text.h"
 #include "AudioManager.h"
 #include "MenuScene.h"
 #include "AboutScene.h"
@@ -29,7 +30,7 @@ bool Game::init() {
     
     display = al_create_display(SCREEN_W, SCREEN_H);
     if (!display) { std::fprintf(stderr, "al_create_display failed\n"); return false; }
-    al_set_window_title(display, "Allegro Hello");
+    al_set_window_title(display, TXT_WINDOW_TITLE);
 
     timer = al_create_timer(1.0 / FPS);
     queue = al_create_event_queue();

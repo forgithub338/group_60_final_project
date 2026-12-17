@@ -1,6 +1,7 @@
 #ifndef BEAR_H
 #define BEAR_H
 #include "Character.h"
+#include "Text.h"
 #include "Inventory.h"
 #include <allegro5/allegro.h>
 #include <allegro5/allegro_font.h>
@@ -30,7 +31,7 @@ public:
 
     std::vector<ItemStack> rollDrops() const;
     int getCultivationReward() const;
-    const char* getName() const { return "鐵甲熊"; }
+    const char* getName() const { return TXT_BOSS_BEAR; }
 
 private:
     enum class State { Sleep, Chase, Windup, Swipe, ChargePrep, Charge, Tired, Return };

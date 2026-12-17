@@ -279,7 +279,7 @@ void Bear::drawBossBar(const ALLEGRO_FONT* font, int screenW) const {
     float bx = (screenW - barW) / 2, by = 80;
     float ratio = static_cast<float>(hp) / maxHp;
 
-    std::string title = std::string(getName()) + "  " + std::to_string(hp) + " / " + std::to_string(maxHp);
+    std::string title = textf(TXT_FMT_BOSS_BAR, getName(), hp, maxHp);   // 格式在 Text.h
     al_draw_text(font, al_map_rgb(0, 0, 0), screenW / 2 + 2, by - al_get_font_line_height(font) - 2,
                  ALLEGRO_ALIGN_CENTRE, title.c_str());
     al_draw_text(font, al_map_rgb(255, 200, 120), screenW / 2, by - al_get_font_line_height(font) - 4,
@@ -287,4 +287,4 @@ void Bear::drawBossBar(const ALLEGRO_FONT* font, int screenW) const {
     al_draw_filled_rectangle(bx - 2, by - 2, bx + barW + 2, by + barH + 2, al_map_rgb(20, 20, 20));
     al_draw_filled_rectangle(bx, by, bx + barW * ratio, by + barH, al_map_rgb(200, 50, 30));
     al_draw_rectangle(bx - 2, by - 2, bx + barW + 2, by + barH + 2, al_map_rgb(255, 200, 120), 2);
-}
+}

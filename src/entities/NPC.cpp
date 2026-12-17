@@ -1,4 +1,5 @@
 #include "NPC.h"
+#include "Text.h"
 #include <allegro5/allegro_primitives.h>
 
 namespace {
@@ -6,7 +7,7 @@ namespace {
     constexpr float DRAW_SIZE = 32 * SPRITE_SCALE;   // 圖畫出來的大小（原本 32，放大兩倍 = 64）
     constexpr float TALK_RANGE = 32;   // 圖變大了，可以對話的距離也放寬一點（24 -> 32）
 
-    const char* NAMES[] = { "李長老", "王鐵匠", "藥童小青" };
+    const char* NAMES[] = { TXT_NPC_ELDER, TXT_NPC_SMITH, TXT_NPC_HERBALIST };
 }
 
 NPC::NPC(NpcId id, float x, float y) : Entity(x, y, NPC_SIZE, NPC_SIZE), id(id) {

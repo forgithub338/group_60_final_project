@@ -1,4 +1,5 @@
 #include "InventoryPanel.h"
+#include "Text.h"
 #include "ItemDB.h"
 #include "UiText.h"
 #include <allegro5/allegro_image.h>
@@ -39,32 +40,30 @@ namespace {
 
     const char* typeName(ItemType t) {
         switch (t) {
-            case ItemType::Weapon: return "武器";
-            case ItemType::Pill:   return "丹藥";
-            case ItemType::Tool:   return "工具";
-            default:               return "素材";
+            case ItemType::Weapon: return TXT_TYPE_WEAPON;
+            case ItemType::Pill:   return TXT_TYPE_PILL;
+            case ItemType::Tool:   return TXT_TYPE_TOOL;
+            default:               return TXT_TYPE_MATERIAL;
         }
     }
 
     // 物品說明：從 ItemDB 的數值自動產生，新增物品不用另外寫
     std::string describe(const ItemInfo& item) {
-        char buf[128];
         std::string id = item.id;
         switch (item.type) {
             case ItemType::Weapon:
-                std::snprintf(buf, sizeof(buf), "攻擊 +%d", item.atkBonus);
-                return std::string(buf) + (item.cooldownScale < 1.0f ? "，出手更快" : "");
+                return textf(TXT_FMT_DESC_ATK, item.atkBonus) + (item.cooldownScale < 1.0f ? TXT_DESC_FAST_SUFFIX : "");
             case ItemType::Pill:
-                if (id == "foundation_pill") return "練氣三層服用，下次突破成功率提升到 80%";
-                if (item.heal > 0) { std::snprintf(buf, sizeof(buf), "回復 %d 點生命", item.heal); return buf; }
-                if (item.cultivation > 0) { std::snprintf(buf, sizeof(buf), "修為 +%d", item.cultivation); return buf; }
+                if (id == "foundation_pill") return TXT_DESC_FOUNDATION_PILL;
+                if (item.heal > 0) return textf(TXT_FMT_DESC_HEAL, item.heal);
+                if (item.cultivation > 0) return textf(TXT_FMT_DESC_QI, item.cultivation);
                 return "";
             case ItemType::Tool:
-                if (id == "axe") return "放在背包裡，砍樹速度變兩倍";
-                if (id == "pickaxe") return "放在背包裡，才挖得動靈石礦";
-                return "採集工具";
+                if (id == "axe") return TXT_DESC_AXE;
+                if (id == "pickaxe") return TXT_DESC_PICKAXE;
+                return TXT_DESC_TOOL;
             default:
-                return "合成用素材（鍛造台 / 煉丹爐）";
+                return TXT_DESC_MATERIAL;
         }
     }
 
@@ -265,12 +264,12 @@ void InventoryPanel::drawInfo(const Player& player, const ALLEGRO_FONT* font, co
     std::string hint;
     if (hoverSpot == Spot::Weapon) {
         id = player.getWeapon();
-        hint = "裝備中（點背包裡別的武器就會換掉）";
+        hint = TXT_BAG_HINT_WEAPON_SLOT;
     } else if (hoverSpot == Spot::Pill) {
         id = player.getPillSlot().itemId;
-        hint = id.empty() ? "" : "[X] 服用　左鍵：放回背包";
+        hint = id.empty() ? "" : TXT_BAG_HINT_PILL_SLOT;
         if (id.empty()) {
-            shadowText(zh, colGray(), x, y, 0, "丹藥欄是空的：點背包裡的丹藥放進來，之後按 [X] 服用");
+            shadowText(zh, colGray(), x, y, 0, TXT_BAG_PILL_SLOT_EMPTY);
             return;
         }
     } else {
@@ -278,7 +277,7 @@ void InventoryPanel::drawInfo(const Player& player, const ALLEGRO_FONT* font, co
     }
 
     if (id.empty()) {
-        shadowText(zh, colGray(), x, y, 0, "滑鼠移到物品上看說明");
+        shadowText(zh, colGray(), x, y, 0, TXT_BAG_HOVER_HINT);
         return;
     }
 
@@ -294,8 +293,8 @@ void InventoryPanel::drawInfo(const Player& player, const ALLEGRO_FONT* font, co
 
     // 第二行：效果說明 ＋ 操作提示
     if (hint.empty()) {
-        if (item->type == ItemType::Weapon) hint = "左鍵 / ENTER：裝備";
-        else if (item->type == ItemType::Pill) hint = "左鍵 / ENTER：放進丹藥欄";
+        if (item->type == ItemType::Weapon) hint = TXT_BAG_HINT_EQUIP;
+        else if (item->type == ItemType::Pill) hint = TXT_BAG_HINT_TO_PILL;
     }
     shadowText(zh, colText(), x, y + LINE, 0, describe(*item));
     if (!hint.empty())
@@ -343,37 +342,37 @@ void InventoryPanel::draw(const Player& player, const ALLEGRO_FONT* font, const 
     drawSlot(pillBox, pill.itemId, pill.count, hp, font);
 
     float labelX = weaponBox.x + SLOT + 10;
-    shadowText(zh, colGold(), labelX, weaponBox.y + 4, 0, "武器");
+    shadowText(zh, colGold(), labelX, weaponBox.y + 4, 0, TXT_BAG_WEAPON);
     const ItemInfo* weapon = ItemDB::find(player.getWeapon());
-    std::string weaponText = weapon ? weapon->name : (player.getWeapon().empty() ? "（空手）" : player.getWeapon());
+    std::string weaponText = weapon ? weapon->name : (player.getWeapon().empty() ? TXT_BAG_BARE_HANDS : player.getWeapon());
     shadowText(zh, colText(), labelX, weaponBox.y + 4 + LINE, 0, weaponText);
 
-    shadowText(zh, colGold(), labelX, pillBox.y + 4, 0, "丹藥 [X]");
-    std::string pillText = "（空）";
+    shadowText(zh, colGold(), labelX, pillBox.y + 4, 0, TXT_BAG_PILL);
+    std::string pillText = TXT_BAG_EMPTY_SLOT;
     if (pill.count > 0) {
         const ItemInfo* info = ItemDB::find(pill.itemId);
-        pillText = std::string(info ? info->name : pill.itemId.c_str()) + " x" + std::to_string(pill.count);
+        pillText = textf(TXT_FMT_BAG_PILL_COUNT, info ? info->name : pill.itemId.c_str(), pill.count);
     }
     shadowText(zh, colText(), labelX, pillBox.y + 4 + LINE, 0, pillText);
 
     // ---- 5. 右上：角色數值 ----
     float sx = labelX + 150, sy = portraitBox.y + 4;
     char buf[64];
-    shadowText(zh, colGold(), sx, sy, 0, std::string("境界　") + player.realmName());
-    if (player.reachedFoundation()) std::snprintf(buf, sizeof(buf), "修為　圓滿");
-    else std::snprintf(buf, sizeof(buf), "修為　%d / %d", player.getCultivation(), player.cultivationNeeded());
+    shadowText(zh, colGold(), sx, sy, 0, textf(TXT_FMT_BAG_REALM, player.realmName()));
+    if (player.reachedFoundation()) std::snprintf(buf, sizeof(buf), "%s", TXT_BAG_QI_FULL);
+    else std::snprintf(buf, sizeof(buf), TXT_FMT_BAG_QI, player.getCultivation(), player.cultivationNeeded());
     shadowText(zh, colText(), sx, sy + LINE, 0, buf);
-    std::snprintf(buf, sizeof(buf), "生命　%d / %d", player.getHp(), player.getMaxHp());
+    std::snprintf(buf, sizeof(buf), TXT_FMT_BAG_HP, player.getHp(), player.getMaxHp());
     shadowText(zh, colText(), sx, sy + LINE * 2, 0, buf);
-    std::snprintf(buf, sizeof(buf), "攻擊　%d", player.attackPower());
+    std::snprintf(buf, sizeof(buf), TXT_FMT_BAG_ATK, player.attackPower());
     shadowText(zh, colText(), sx, sy + LINE * 3, 0, buf);
-    std::snprintf(buf, sizeof(buf), "防禦　%d", player.getDef());
+    std::snprintf(buf, sizeof(buf), TXT_FMT_BAG_DEF, player.getDef());
     shadowText(zh, colText(), sx, sy + LINE * 4, 0, buf);
     if (player.foundationPillActive())
-        shadowText(zh, al_map_rgb(150, 230, 170), sx, sy + LINE * 5, 0, "築基丹藥力生效中");
+        shadowText(zh, al_map_rgb(150, 230, 170), sx, sy + LINE * 5, 0, TXT_BAG_PILL_ACTIVE);
 
     // ---- 6. 背包格子 9×3 ----
-    shadowText(zh, colGold(), gridArea.x, gridArea.y - 30, 0, "背包");
+    shadowText(zh, colGold(), gridArea.x, gridArea.y - 30, 0, TXT_BAG_TITLE);
     for (int i = 0; i < COLS * ROWS; i++) {
         std::string id = inv.idAt(i);   // 超過物品數量會拿到 ""，就是空格
         Box b = gridSlot(i);
@@ -385,12 +384,12 @@ void InventoryPanel::draw(const Player& player, const ALLEGRO_FONT* font, const 
 
     // 物品種類超過格子數（目前不會發生，ItemDB 才 17 種）
     if (inv.size() > COLS * ROWS) {
-        std::snprintf(buf, sizeof(buf), "還有 %d 種放不下", inv.size() - COLS * ROWS);
+        std::snprintf(buf, sizeof(buf), TXT_FMT_BAG_OVERFLOW, inv.size() - COLS * ROWS);
         shadowText(zh, al_map_rgb(255, 120, 120), gridArea.x + gridArea.w, gridArea.y - 30, ALLEGRO_ALIGN_RIGHT, buf);
     }
 
     // ---- 7. 說明區 + 最下面的操作提示 ----
     drawInfo(player, font, zhFont);
     shadowText(zh, colGray(), panel.x + panel.w / 2, infoBox.y + infoBox.h + 6, ALLEGRO_ALIGN_CENTRE,
-               "[I] 關閉　左鍵 / ENTER：使用　[X] 吃丹藥");
+               TXT_BAG_CONTROLS);
 }

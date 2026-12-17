@@ -1,4 +1,5 @@
 #include "Gatherable.h"
+#include "Text.h"
 #include "Random.h"
 #include <allegro5/allegro_primitives.h>
 
@@ -11,14 +12,14 @@ const GatherableStats& Gatherable::statsFor(GatherableType type) {
     // 樹統一成 64（= 原本地圖上 T 大樹的大小，也是原本小樹 t 的兩倍）。
     // 碰撞框只包住底部，所以主角可以走到樹冠、草叢後面。
 //                                        名字         大小  碰撞寬 碰撞高  採集秒數  重生秒數  顏色
-    static const GatherableStats HERB = { "Spirit Herb", 40,  28, 14,    1.5f, 10.0f, al_map_rgb(60, 220, 90),
+    static const GatherableStats HERB = { TXT_GATHER_HERB, 40,  28, 14,    1.5f, 10.0f, al_map_rgb(60, 220, 90),
         // 掉落：{物品id, 最少, 最多, 機率}  所需工具 加速工具
         {{"spirit_herb", 1, 2, 1.0f}}, nullptr, nullptr };
-    static const GatherableStats ORE  = { "Iron Ore",    60,  44, 24,    3.0f, 15.0f, al_map_rgb(140, 140, 150),
+    static const GatherableStats ORE  = { TXT_GATHER_ORE,  60,  44, 24,    3.0f, 15.0f, al_map_rgb(140, 140, 150),
         {{"iron_ore", 1, 2, 1.0f}, {"spirit_stone", 1, 1, 0.2f}}, "pickaxe", nullptr };
-    static const GatherableStats TREE = { "Tree",        64,  32, 20,    3.0f, 15.0f, al_map_rgb(40, 120, 50),
+    static const GatherableStats TREE = { TXT_GATHER_TREE, 64,  32, 20,    3.0f, 15.0f, al_map_rgb(40, 120, 50),
         {{"wood", 1, 2, 1.0f}}, nullptr, "axe" };
-    static const GatherableStats FIRE_FLOWER = { "Fire Flower", 48, 24, 14, 2.5f, 30.0f, al_map_rgb(220, 80, 60),
+    static const GatherableStats FIRE_FLOWER = { TXT_GATHER_FIRE_FLOWER, 48, 24, 14, 2.5f, 30.0f, al_map_rgb(220, 80, 60),
         {{"fire_flower", 1, 1, 1.0f}}, nullptr, nullptr };
 
     switch (type) {
@@ -102,4 +103,4 @@ float Gatherable::toolSpeed(const Inventory& inv) const {
     if (stats->requiredTool && !inv.has(stats->requiredTool, 1)) return 0;
     if (stats->fastTool && inv.has(stats->fastTool, 1)) return 2;
     return 1;
-}
+}
