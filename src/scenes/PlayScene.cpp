@@ -4,7 +4,6 @@
 #include "ItemDB.h"
 #include "AudioManager.h"
 #include <allegro5/allegro_primitives.h>
-#include <allegro5/allegro_acodec.h>
 #include <allegro5/allegro_ttf.h>
 #include <algorithm>
 #include <cmath>
@@ -35,7 +34,6 @@ PlayScene::PlayScene(const ALLEGRO_FONT* font, int screenW, int screenH, RunStat
     : font(font), screenW(screenW), screenH(screenH), stats(stats), player(screenW / 2.0f - 16, screenH / 2.0f - 16), 
         zhFont(al_load_ttf_font("assets/fonts/Cubic_11.ttf", 22, 0)), dialogue(uiFont()), bag(screenW, screenH), crafting(screenW, screenH) {
     if (!zhFont) std::fprintf(stderr, "PlayScene: can't load assets/fonts/Cubic_11.ttf, Chinese text won't show\n");
-    if (al_is_audio_installed()) beep = createBeep();
 
     const char* playerFiles[8] = { "down_0", "down_1", "up_0", "up_1", "right_0", "right_1", "attack_0", "attack_1" };
     for (int i = 0; i < 8; i++) {
@@ -78,7 +76,6 @@ PlayScene::PlayScene(const ALLEGRO_FONT* font, int screenW, int screenH, RunStat
 }
 
 PlayScene::~PlayScene() {
-    if (beep) al_destroy_sample(beep);
     for (ALLEGRO_BITMAP* b : playerImg) if (b) al_destroy_bitmap(b);
     for (ALLEGRO_BITMAP* b : slimeImg) if (b) al_destroy_bitmap(b);
     for (ALLEGRO_BITMAP* b : wolfImg) if (b) al_destroy_bitmap(b);
@@ -714,17 +711,4 @@ void PlayScene::drawHud() {
         al_draw_text(uiFont(), al_map_rgb(255, 230, 120), screenW / 2, screenH - 45, ALLEGRO_ALIGN_CENTRE, message.c_str());
 }
 
-ALLEGRO_SAMPLE* PlayScene::createBeep() {
-    const double PI = 3.14159265358979;
-    const unsigned freq = 44100;
-    const unsigned samples = freq / 10;  // 0.1 秒
-    auto* buf = static_cast<int16_t*>(al_malloc(samples * sizeof(int16_t)));
-    for (unsigned i = 0; i < samples; ++i) {
-        double t = static_cast<double>(i) / freq;
-        double fade = 1.0 - static_cast<double>(i) / samples;  // 漸弱，避免「啪」聲
-        buf[i] = static_cast<int16_t>(std::sin(2 * PI * 880 * t) * 6000 * fade);
-    }
-    // 最後一個參數 true = 由 Allegro 負責 free 這塊記憶體
-    return al_create_sample(buf, samples, freq, ALLEGRO_AUDIO_DEPTH_INT16,
-                            ALLEGRO_CHANNEL_CONF_1, true);
-}
+

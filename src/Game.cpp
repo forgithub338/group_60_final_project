@@ -20,12 +20,11 @@ bool Game::init() {
     al_install_mouse();  
     al_init_primitives_addon();
     al_init_font_addon();
-    al_init_image_addon();
-    al_init_image_addon();     
+    al_init_image_addon();  
     al_init_ttf_addon();  
 
     // 音效：沒有音效卡也讓程式繼續跑，只是沒聲音（嗶聲改由 PlayScene 自己建立）    if (al_install_audio() && al_init_acodec_addon() && al_reserve_samples(4)) {
-    if (!(al_install_audio() && al_init_acodec_addon() && al_reserve_samples(4)))
+    if (!(al_install_audio() && al_init_acodec_addon() && al_reserve_samples(16)))
         std::fprintf(stderr, "audio init failed, continuing without sound\n");
     AudioManager::loadAll();
     
@@ -120,6 +119,8 @@ void Game::run() {
 Game::~Game() {
     // 先刪場景（它可能還握著圖片、音效），再關掉 Allegro 的東西
     scene.reset();
+    pausedPlay.reset();
+    AudioManager::unloadAll();
     destroyZhFonts();   // UiText 載入的中文字型（選單、按鈕、About 用的）
     if (font) al_destroy_font(font);
     if (timer) al_destroy_timer(timer);

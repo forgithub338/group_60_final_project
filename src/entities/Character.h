@@ -15,8 +15,6 @@ public:
     int getMaxHp() const { return maxHp; }
     int getAtk() const { return atk; }
     int getDef() const { return def; }
-    
-    void clampTo(float worldW, float worldH);
 
     void draw(float camX, float camY) const override;
 

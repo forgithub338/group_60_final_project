@@ -99,8 +99,8 @@ void Monster::wander(double dt) {
     y += wanderDY * speed * 0.4f * dt;
 
     if (distanceTo(homeX + w/2, homeY + h/2) > 100) {
-        wanderDX -= wanderDX;
-        wanderDY -= wanderDY;
+        wanderDX =- wanderDX;
+        wanderDY =- wanderDY;
     }
 }
 
@@ -110,7 +110,7 @@ void Monster::chase(double dt) {
         if (attackReady()) {
             target->takeDamage(atk);
             attackAnimTimer = ATTACK_ANIM_TIME;
-            if (std::fabs(target->centerX() - centerX() > 1)) facingRight = target->centerX() > centerX();
+            if (std::fabs(target->centerX() - centerX()) > 1) facingRight = target->centerX() > centerX();
             AudioManager::play("player_hurt");
             startAttackCooldown();
         }

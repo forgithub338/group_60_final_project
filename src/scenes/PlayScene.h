@@ -74,13 +74,11 @@ private:
     void drawPrompt(float worldCX, float worldTopY, const char* text, ALLEGRO_COLOR color);
 
     void setMessage(const std::string& text);
-    ALLEGRO_SAMPLE* createBeep();
 
     const ALLEGRO_FONT* font; 
     int screenW, screenH;
     RunStats& stats;
     double victoryTimer = -1;
-    ALLEGRO_SAMPLE* beep = nullptr; 
 
     Player player;
     ALLEGRO_BITMAP* playerImg[8] = {};

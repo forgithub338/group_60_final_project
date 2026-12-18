@@ -29,11 +29,6 @@ void Character::revive() {
     attackTimer = 0;
 }
 
-void Character::clampTo(float worldW, float worldH) {
-    x = std::clamp(x, 0.0f, worldW - w);
-    y = std::clamp(y, 0.0f, worldH - h);
-}
-
 void Character::tickTimers(double dt) {
     if (attackTimer > 0) attackTimer -= dt;
     if (hurtTimer > 0) hurtTimer -= dt;
