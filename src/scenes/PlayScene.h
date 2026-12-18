@@ -16,6 +16,7 @@
 #include "CraftingPanel.h"
 #include "Hud.h"
 #include "RunStats.h"
+#include "CheatMode.h"
 #include <allegro5/allegro.h>
 #include <allegro5/allegro_audio.h>
 #include <allegro5/allegro_font.h>
@@ -75,6 +76,10 @@ private:
 
     void setMessage(const std::string& text);
 
+    void toggleCheatMode();
+    bool handleCheatKey(int keycode);   // 是作弊鍵、而且處理掉了就回傳 true
+    void doBreakthrough(bool guaranteed);   // K 鍵和作弊鍵 2 共用：突破 + 顯示結果
+
     const ALLEGRO_FONT* font; 
     int screenW, screenH;
     RunStats& stats;
@@ -117,5 +122,7 @@ private:
     InventoryPanel bag;   // 按 I 打開的背包介面
     Hud hud;              // 左上角的生命 / 修為 / 裝備欄
     CraftingPanel crafting;   // 站在鍛造台 / 煉丹爐旁按 E 打開的合成介面
+    CheatMode cheat;          // F1 作弊模式
+    float normalSpeed = 0;    // 開兩倍速前的原本速度（關掉時還原）
 };
 #endif

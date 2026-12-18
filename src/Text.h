@@ -146,7 +146,7 @@ constexpr const char* TXT_FMT_BOSS_BAR  = "%s  %d / %d";   // 名字  血量 / �
 
 // 採集物名字（PlayScene 也用這幾個常數判斷要播哪種採集音效）
 constexpr const char* TXT_GATHER_HERB        = "靈草";
-constexpr const char* TXT_GATHER_ORE         = "鐵礦";
+constexpr const char* TXT_GATHER_ORE         = "靈石礦";
 constexpr const char* TXT_GATHER_TREE        = "靈木";
 constexpr const char* TXT_GATHER_FIRE_FLOWER = "赤炎花";
 
@@ -224,7 +224,7 @@ constexpr const char* TXT_HUD_KEY_PILL       = "X";
 
 // 畫面最下面的操作說明
 constexpr const char* TXT_HUD_CONTROLS =
-    "WASD: 移動  Q: 攻擊  E: 互動/採集/傳送/煉製  I: 背包  K: 突破  X 服丹  ESC: 返回主選單";
+    "WASD: 移動  Q: 攻擊  E: 互動/採集/傳送/煉製  I: 背包  K: 突破  X 服丹  F1: 作弊  ESC: 返回主選單";
 
 // 走到可以互動的東西旁邊時，頭上的 [E] 提示
 constexpr const char* TXT_PROMPT_TALK   = "[E] 對話";
@@ -363,4 +363,31 @@ constexpr const char* TXT_HERBALIST_GREET[] = {
     "築基丹需赤炎花、熊掌與 2 塊靈石礦，皆藏於靈獸山脈深處喔！",
 };
 
+// ---------------------------------------------------------------------------
+// 作弊模式（F1 開關，Demo 用）
+// ---------------------------------------------------------------------------
+constexpr const char* TXT_CHEAT_ON       = "作弊模式：開啟（F1 關閉）";
+constexpr const char* TXT_CHEAT_OFF      = "作弊模式：關閉";
+constexpr const char* TXT_CHEAT_TITLE    = "作弊模式 [F1]";
+constexpr const char* TXT_CHEAT_STATE_ON  = "開";
+constexpr const char* TXT_CHEAT_STATE_OFF = "關";
+// 右下角面板的每一行（順序 = 按鍵 1~8，最後一行是 C）
+constexpr const char* TXT_CHEAT_LINES[] = {
+    "1  補滿修為",
+    "2  突破（100% 成功）",
+    "3  補滿生命",
+    "4  無敵",        // 後面會接上「開 / 關」
+    "5  兩倍速",      // 後面會接上「開 / 關」
+    "6  獲得工具 & 材料包",
+    "7  獲得丹藥包",
+    "8  切換地圖",
+};
+constexpr const char* TXT_CHEAT_MSG_FULL_QI   = "[作弊] 修為已補滿，可按 K 突破";
+constexpr const char* TXT_CHEAT_MSG_HEAL      = "[作弊] 生命已補滿";
+constexpr const char* TXT_CHEAT_MSG_GOD_ON    = "[作弊] 無敵：開";
+constexpr const char* TXT_CHEAT_MSG_GOD_OFF   = "[作弊] 無敵：關";
+constexpr const char* TXT_CHEAT_MSG_FAST_ON   = "[作弊] 兩倍速：開";
+constexpr const char* TXT_CHEAT_MSG_FAST_OFF  = "[作弊] 兩倍速：關";
+constexpr const char* TXT_CHEAT_MSG_MATERIALS = "[作弊] 獲得伐木斧、採礦鎬，以及各種材料 x10 ";
+constexpr const char* TXT_CHEAT_MSG_PILLS     = "[作弊] 獲得回春丹、聚氣丹 x5 ，築基丹自動放入丹藥欄";
 #endif

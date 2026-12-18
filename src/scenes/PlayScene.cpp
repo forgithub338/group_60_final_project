@@ -110,28 +110,20 @@ void PlayScene::handleEvent(const ALLEGRO_EVENT& ev) {
                 break;
             }
 
+            // 作弊模式開著時，先看是不是作弊鍵（1~8、C）；是的話就不再往下處理
+            if (handleCheatKey(ev.keyboard.keycode)) break;
+
             switch (ev.keyboard.keycode) {
                 case ALLEGRO_KEY_ESCAPE:
                     changeTo(SceneId::Menu); break;
                 case ALLEGRO_KEY_Q:
                     playerAttack(); break;
-                case ALLEGRO_KEY_K: {
-                    BreakthroughResult result = player.tryBreakthrough();
-                    if (result == BreakthroughResult::Success) {
-                        AudioManager::play("breakthrough_success");
-                        setMessage(textf(TXT_FMT_BREAK_OK, player.realmName()));
-                        if (player.reachedFoundation()) victoryTimer = 0.3;
-                    } else if (result == BreakthroughResult::Failed) {
-                        stats.failedBreakthroughs++;
-                        AudioManager::play("breakthrough_fail");
-                        setMessage(TXT_MSG_BREAK_FAIL);
-                    } else if (result == BreakthroughResult::NotEnough) {
-                        setMessage(TXT_MSG_BREAK_NOT_ENOUGH);
-                    } else setMessage(TXT_MSG_BREAK_MAXED);
+                case ALLEGRO_KEY_K:
+                    doBreakthrough(false);
                     break;
-                }
-                case ALLEGRO_KEY_C:
-                    player.addCultivation(100); break;
+                case ALLEGRO_KEY_F1:   // 開 / 關作弊模式
+                    toggleCheatMode();
+                    break;
                 case ALLEGRO_KEY_I:   // 打開背包（關掉在 handleBagEvent 裡）
                     bag.open();
                     break;
@@ -628,6 +620,113 @@ void PlayScene::eatPill() {
     }
 }
 
+// ---------------------------------------------------------------------------
+// 突破：K 鍵和作弊鍵 2 都走這裡
+// guaranteed = true（作弊）：失敗就把修為補滿再試，直到成功為止，
+//                           而且不算進「突破失敗次數」統計
+// ---------------------------------------------------------------------------
+void PlayScene::doBreakthrough(bool guaranteed) {
+    BreakthroughResult result = player.tryBreakthrough();
+    while (guaranteed && result != BreakthroughResult::Success && result != BreakthroughResult::MaxRealm) {
+        // NotEnough（修為不夠）或 Failed（失敗扣了修為）：補到剛好夠，再試一次
+        int lack = player.cultivationNeeded() - player.getCultivation();
+        if (lack > 0) player.addCultivation(lack);
+        result = player.tryBreakthrough();
+    }
+
+    if (result == BreakthroughResult::Success) {
+        AudioManager::play("breakthrough_success");
+        setMessage(textf(TXT_FMT_BREAK_OK, player.realmName()));
+        if (player.reachedFoundation()) victoryTimer = 0.3;
+    } else if (result == BreakthroughResult::Failed) {
+        stats.failedBreakthroughs++;
+        AudioManager::play("breakthrough_fail");
+        setMessage(TXT_MSG_BREAK_FAIL);
+    } else if (result == BreakthroughResult::NotEnough) {
+        setMessage(TXT_MSG_BREAK_NOT_ENOUGH);
+    } else setMessage(TXT_MSG_BREAK_MAXED);
+}
+
+// 作弊模式
+void PlayScene::toggleCheatMode() {
+    cheat.toggle();
+    if (cheat.isOn()) {
+        setMessage(TXT_CHEAT_ON);
+        return;
+    }
+    // 關掉作弊模式時，順便把「還開著的」無敵、兩倍速也關掉，回到正常遊戲
+    if (cheat.god) {
+        cheat.god = false;
+        player.setInvincible(false);
+    }
+    if (cheat.fast) {
+        cheat.fast = false;
+        player.setSpeed(normalSpeed);
+    }
+    setMessage(TXT_CHEAT_OFF);
+}
+
+bool PlayScene::handleCheatKey(int keycode) {
+    if (!cheat.isOn()) return false;   // 作弊模式關著：數字鍵、C 都不是作弊鍵
+
+    switch (keycode) {
+        case ALLEGRO_KEY_1: case ALLEGRO_KEY_PAD_1: {   // 修為補滿到可以突破
+            int lack = player.cultivationNeeded() - player.getCultivation();
+            if (lack > 0) player.addCultivation(lack);
+            setMessage(TXT_CHEAT_MSG_FULL_QI);
+            return true;
+        }
+        case ALLEGRO_KEY_2: case ALLEGRO_KEY_PAD_2:     // 必定突破
+            doBreakthrough(true);
+            return true;
+        case ALLEGRO_KEY_3: case ALLEGRO_KEY_PAD_3:     // 生命補滿
+            player.heal(player.getMaxHp());
+            setMessage(TXT_CHEAT_MSG_HEAL);
+            return true;
+        case ALLEGRO_KEY_4: case ALLEGRO_KEY_PAD_4:     // 無敵 開 / 關
+            cheat.god = !cheat.god;
+            player.setInvincible(cheat.god);
+            setMessage(cheat.god ? TXT_CHEAT_MSG_GOD_ON : TXT_CHEAT_MSG_GOD_OFF);
+            return true;
+        case ALLEGRO_KEY_5: case ALLEGRO_KEY_PAD_5:     // 兩倍速 開 / 關
+            cheat.fast = !cheat.fast;
+            if (cheat.fast) {
+                normalSpeed = player.getSpeed();   // 先記住原本速度，關掉時才還原得回來
+                player.setSpeed(normalSpeed * 2);
+            } else {
+                player.setSpeed(normalSpeed);
+            }
+            setMessage(cheat.fast ? TXT_CHEAT_MSG_FAST_ON : TXT_CHEAT_MSG_FAST_OFF);
+            return true;
+        case ALLEGRO_KEY_6: case ALLEGRO_KEY_PAD_6: {   // 材料包 + 工具
+            const char* materials[] = { "wood", "spirit_herb", "iron_ore", "spirit_stone", "slime_gel",
+                                        "wolf_fang", "wolf_pelt", "bear_paw", "fire_flower" };
+            Inventory& inv = player.getInventory();
+            for (const char* id : materials) inv.add(id, 10);
+            // 工具一把就夠，已經有的就不再給
+            if (inv.count("axe") == 0) inv.add("axe", 1);
+            if (inv.count("pickaxe") == 0) inv.add("pickaxe", 1);
+            AudioManager::play("pickup");
+            setMessage(TXT_CHEAT_MSG_MATERIALS);
+            return true;
+        }
+        case ALLEGRO_KEY_7: case ALLEGRO_KEY_PAD_7: {   // 丹藥包
+            Inventory& inv = player.getInventory();
+            inv.add("heal_pill", 5);
+            inv.add("qi_pill", 5);
+            inv.add("foundation_pill", 1);
+            player.setPill("foundation_pill");   // 築基丹直接放進丹藥欄，按 X 就能吃
+            AudioManager::play("pickup");
+            setMessage(TXT_CHEAT_MSG_PILLS);
+            return true;
+        }
+        case ALLEGRO_KEY_8: case ALLEGRO_KEY_PAD_8:     // 傳送到另一張地圖（跟走進傳送門一樣）
+            if (fade == Fade::None) startPortal();
+            return true;
+    }
+    return false;   // 不是作弊鍵：交回 handleEvent 照一般按鍵處理
+}
+
 void PlayScene::setMessage(const std::string& text) {
     message = text;
     messageTimer = 3.0;
@@ -707,6 +806,8 @@ void PlayScene::drawHud() {
 
     al_draw_text(small, al_map_rgb(180, 180, 180), 10, bottomY, 0,
                  TXT_HUD_CONTROLS);
+
+    cheat.draw(font, screenW, screenH);   // ★作弊模式開著時，右下角畫作弊面板
     if (messageTimer > 0)
         al_draw_text(uiFont(), al_map_rgb(255, 230, 120), screenW / 2, screenH - 45, ALLEGRO_ALIGN_CENTRE, message.c_str());
 }

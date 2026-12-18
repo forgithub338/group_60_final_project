@@ -16,6 +16,12 @@ public:
     int getAtk() const { return atk; }
     int getDef() const { return def; }
 
+    // 作弊模式用：無敵（takeDamage 直接不扣血）、改移動速度
+    void setInvincible(bool on) { invincible = on; }
+    bool isInvincible() const { return invincible; }
+    void setSpeed(float s) { speed = s; }
+    float getSpeed() const { return speed; }
+
     void draw(float camX, float camY) const override;
 
 protected:
@@ -32,6 +38,7 @@ protected:
     float attackTimer = 0.0f;
     float attackCooldown = 1.0f;
     float hurtTimer = 0.0f;
+    bool invincible = false;   // 作弊模式：true 時不會受傷
 };
 
 #endif

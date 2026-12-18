@@ -6,7 +6,7 @@ Character::Character(float x, float y, float w, float h, int maxHp, int atk, int
     : Entity(x, y, w, h), maxHp(maxHp), hp(maxHp), atk(atk), def(def) {}
 
 int Character::takeDamage(int attackerAtk) {
-    if (!alive) return 0;
+    if (!alive || invincible) return 0;
     int dmg = std::max(1, attackerAtk - def);
 
     hp -= dmg;
