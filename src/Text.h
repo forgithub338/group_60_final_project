@@ -390,4 +390,5 @@ constexpr const char* TXT_CHEAT_MSG_FAST_ON   = "[作弊] 兩倍速：開";
 constexpr const char* TXT_CHEAT_MSG_FAST_OFF  = "[作弊] 兩倍速：關";
 constexpr const char* TXT_CHEAT_MSG_MATERIALS = "[作弊] 獲得伐木斧、採礦鎬，以及各種材料 x10 ";
 constexpr const char* TXT_CHEAT_MSG_PILLS     = "[作弊] 獲得回春丹、聚氣丹 x5 ，築基丹自動放入丹藥欄";
+
 #endif
